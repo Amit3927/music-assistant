@@ -109,5 +109,8 @@ def separate(audio: np.ndarray, sr: int, out_dir: Path,
             data = data / peak
         from .library import write_ogg
         write_ogg(p, data, msr)
+        # a lossless copy too: hand edits (app/isolate.py) start from this one
+        from .isolate import write_flac
+        write_flac(out_dir / f"{name}.flac", data, msr)
         paths[name] = p
     return paths

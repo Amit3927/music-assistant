@@ -44,6 +44,7 @@ export class SongPanel {
           <button class="btn small set-a">A</button><button class="btn small set-b">B</button><button class="btn small clear-ab">loop off</button>
           <span class="muted loop-info"></span>
         </div>
+        <div class="player-row"><button class="btn small fix-stems" title="the split missed something? mark it on a picture of the sound and move it to the right stem">✂ fix the stems by hand</button><span class="muted small stem-set"></span></div>
         <div class="player-row">views follow <select class="follow"></select> <span class="sa-hint muted"></span></div>
         <div class="mixer"></div>
       </div>`;
@@ -53,6 +54,7 @@ export class SongPanel {
     $('.set-a', this.root).addEventListener('click', () => { this.loopA = this.position(); this.showLoop(); });
     $('.set-b', this.root).addEventListener('click', () => { this.loopB = this.position(); this.showLoop(); });
     $('.clear-ab', this.root).addEventListener('click', () => { this.loopA = this.loopB = null; this.showLoop(); });
+    $('.fix-stems', this.root).addEventListener('click', () => import('./isolate.js?v=19').then(m => m.openWorkbench(this)));
     $('.follow', this.root).addEventListener('change', e => { this.follow = e.target.value; this.lastIdx = -1; this.showSa(); });
   }
 
@@ -144,6 +146,9 @@ export class SongPanel {
       };
     }
     this.follow = this.clearest();
+    const hasStems = stems.length > 0;
+    $('.fix-stems', this.root).classList.toggle('hidden', !hasStems);
+    $('.stem-set', this.root).textContent = hasStems ? (meta.stem_set === 'edit' ? 'playing your hand-fixed stems' : 'playing the machine split') : '';
     this.renderMixer();
     $('.player-title', this.root).textContent = meta.title;
     this.offset = 0; this.loopA = this.loopB = null; this.showLoop();

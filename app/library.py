@@ -240,7 +240,15 @@ class Library:
         if not re.fullmatch(r"[A-Za-z0-9_\-]+\.(ogg|spec|ot|chroma|json)", name):
             raise KeyError(name)
         folder = self.root / sid
-        for p in (folder / name, folder / "stems" / name):
+        places = [folder / name, folder / "stems" / name]
+        if name.split(".")[0] != "mix":
+            try:
+                if self.get(sid).get("stem_set") == "edit":
+                    # stems you corrected by hand (app/isolate.py) come first
+                    places.insert(0, folder / "edit" / name)
+            except Exception:
+                pass
+        for p in places:
             if p.exists():
                 return p
         raise KeyError(name)

@@ -24,7 +24,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-12 build 18"
+VERSION = "2026-12-12 build 19"
 app = FastAPI(title="Music Assistant")
 
 
@@ -166,6 +166,184 @@ def lib_delete(sid: str):
     except KeyError:
         raise HTTPException(404, "Not found")
     return {"ok": True}
+
+
+# ---- hands-on stem isolation (app/isolate.py) ----
+_ws_lock = threading.Lock()
+_ws_cache: dict = {}
+
+
+def _song_folder(sid: str) -> Path:
+    try:
+        library.get(sid)
+    except KeyError:
+        raise HTTPException(404, "Not found")
+    return library.root / sid
+
+
+def _workspace(sid: str):
+    from . import isolate
+    folder = _song_folder(sid)
+    with _ws_lock:
+        ws = _ws_cache.get(sid)
+        if ws is None:
+            _ws_cache.clear()          # one song in memory at a time
+            print(f"  Preparing song {sid} for stem editing...", flush=True)
+            try:
+                ws = isolate.Workspace(folder)
+            except RuntimeError as e:
+                raise HTTPException(400, str(e))
+            _ws_cache[sid] = ws
+        return ws
+
+
+class IsoOps(BaseModel):
+    ops: list
+
+
+class IsoPreview(BaseModel):
+    ops: list
+    stem: str
+    t0: float
+    t1: float
+    which: str = "after"      # after | before | difference
+
+
+class IsoUse(BaseModel):
+    set: str                  # edit | split
+
+
+@app.get("/api/library/{sid}/isolate")
+def iso_get(sid: str):
+    from . import isolate
+    folder = _song_folder(sid)
+    meta = library.get(sid)
+    st = isolate.edit_state(folder)
+    if st.get("state") == "working" and not _iso_jobs.get(sid):
+        st = {**st, "state": "error", "message": "Applying stopped part way (the app was closed?). Press apply again."}
+    return {"ops": isolate.load_ops(folder), "stems": [t for t in meta.get("tracks", []) if t != "mix"],
+            "duration": meta.get("duration"), "sr": meta.get("sr"), "stem_set": meta.get("stem_set", "split"),
+            "edit": st, "lossless_split": all((folder / "stems" / f"{t}.flac").exists() for t in meta.get("tracks", []) if t != "mix")}
+
+
+@app.put("/api/library/{sid}/isolate")
+def iso_save(sid: str, req: IsoOps):
+    from . import isolate
+    folder = _song_folder(sid)
+    meta = library.get(sid)
+    stems_ = [t for t in meta.get("tracks", []) if t != "mix"]
+    ops = isolate.clean_ops(req.ops, stems_)
+    isolate.save_ops(folder, ops)
+    return {"ops": ops}
+
+
+@app.post("/api/library/{sid}/isolate/preview")
+def iso_preview(sid: str, req: IsoPreview):
+    import io
+    import numpy as np
+    import soundfile as sf
+    from fastapi.responses import Response
+    from . import isolate
+    ws = _workspace(sid)
+    if req.stem not in ws.stems:
+        raise HTTPException(400, "Unknown stem")
+    t0 = max(0.0, req.t0)
+    t1 = min(ws.duration, max(req.t1, t0 + 0.2), t0 + 90)
+    a, b = int(t0 * ws.sr), int(t1 * ws.sr)
+    before = ws.src[req.stem][a:b]
+    if req.which == "before":
+        y = before
+    else:
+        after = isolate.render(ws, isolate.clean_ops(req.ops, ws.stems), a, b)[req.stem]
+        y = after - before if req.which == "difference" else after
+    buf = io.BytesIO()
+    sf.write(buf, np.asarray(y, np.float32), ws.sr, format="WAV", subtype="FLOAT")
+    return Response(buf.getvalue(), media_type="audio/wav", headers={"Cache-Control": "no-store"})
+
+
+_iso_jobs: dict = {}
+
+
+@app.post("/api/library/{sid}/isolate/apply")
+def iso_apply(sid: str, req: IsoOps):
+    import subprocess
+    import sys
+    from . import isolate
+    folder = _song_folder(sid)
+    if _iso_jobs.get(sid):
+        raise HTTPException(409, "Already applying edits to this song.")
+    meta = library.get(sid)
+    isolate.save_ops(folder, isolate.clean_ops(req.ops, [t for t in meta.get("tracks", []) if t != "mix"]))
+    isolate._set_state(folder, state="working", message="Starting", progress=0.0)
+    _iso_jobs[sid] = True
+
+    def run():
+        try:
+            flags = 0x08000000 if os.name == "nt" else 0
+            proc = subprocess.run([sys.executable, "-m", "app.isolate", str(library.root), sid],
+                                  cwd=str(ROOT), creationflags=flags)
+            if isolate.edit_state(folder).get("state") == "working":
+                isolate._set_state(folder, state="error", message=f"The stem editor stopped (exit code {proc.returncode}).")
+        finally:
+            _iso_jobs.pop(sid, None)
+    threading.Thread(target=run, daemon=True).start()
+    return {"ok": True}
+
+
+@app.post("/api/library/{sid}/isolate/use")
+def iso_use(sid: str, req: IsoUse):
+    folder = _song_folder(sid)
+    if req.set == "edit" and not (folder / "edit").exists():
+        raise HTTPException(400, "There are no applied edits yet.")
+    library._update(sid, stem_set="edit" if req.set == "edit" else "split")
+    return {"stem_set": library.get(sid)["stem_set"]}
+
+
+@app.get("/api/library/{sid}/isolate/file/{which}/{name}")
+def iso_file(sid: str, which: str, name: str):
+    """Analysis files of the machine split or of the applied edits, whichever is in use."""
+    import re as _re
+    folder = _song_folder(sid)
+    if which not in ("split", "edit") or not _re.fullmatch(r"[A-Za-z0-9_\-]+\.(spec|json)", name):
+        raise HTTPException(404, "Not found")
+    p = folder / "edit" / name if which == "edit" else folder / name
+    if which == "edit" and not p.exists():
+        p = folder / name          # a stem the edits didn't change
+    if not p.exists():
+        raise HTTPException(404, "Not found")
+    return FileResponse(p)
+
+
+@app.get("/api/library/{sid}/isolate/export")
+def iso_export(sid: str, stem: str, set: str = "edit", t0: float | None = None, t1: float | None = None):
+    """A stem (or the mix) as a 24-bit WAV at the song's own sample rate,
+    optionally cut to [t0, t1]. Saved in the song's exports folder too."""
+    import re as _re
+    import soundfile as sf
+    from . import isolate
+    folder = _song_folder(sid)
+    meta = library.get(sid)
+    if stem != "mix" and stem not in meta.get("tracks", []):
+        raise HTTPException(400, "Unknown stem")
+    edited = folder / "edit" / f"{stem}.flac"
+    if stem != "mix" and set == "edit" and edited.exists():
+        data, sr = sf.read(str(edited), dtype="float32", always_2d=True)
+    else:
+        ws = _workspace(sid)
+        data, sr = (ws.mix if stem == "mix" else ws.src[stem]), ws.sr
+    a = 0 if t0 is None else max(0, int(t0 * sr))
+    b = len(data) if t1 is None else min(len(data), int(t1 * sr))
+    if b <= a:
+        raise HTTPException(400, "Empty time range")
+    out_dir = folder / "exports"
+    out_dir.mkdir(exist_ok=True)
+    title = _re.sub(r"[^\w\- ]+", "", meta.get("title", "song"))[:60].strip() or "song"
+    span = "" if t0 is None and t1 is None else f" {a / sr:.1f}s-{b / sr:.1f}s"
+    which = "" if stem == "mix" else (" edited" if set == "edit" and edited.exists() else " split")
+    path = out_dir / f"{title} - {stem}{which}{span}.wav"
+    isolate.write_wav24(path, data[a:b], sr)
+    print(f"  Exported {path}", flush=True)
+    return FileResponse(path, filename=path.name, media_type="audio/wav")
 
 
 @app.get("/api/library/{sid}/{name}")
