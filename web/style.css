@@ -34,7 +34,7 @@ input[type=range] { width: 90px; }
 main {
   display: grid; gap: 8px; padding: 8px 8px 30px;
   grid-template-columns: 1.6fr 1fr 1fr;
-  grid-template-rows: 330px 470px 520px 560px 280px;
+  grid-template-rows: 330px 470px 520px 780px 280px;
   grid-template-areas:
     "spec  spec    now"
     "trail mandala mandala"
@@ -43,7 +43,7 @@ main {
     "overtones overtones guide";
 }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
-.panel canvas, #rhythm3d, #shape3d { flex: 1; width: 100%; min-height: 0; display: block; }
+.panel canvas, #rhythm3d, #shape3d, #shape2d { flex: 1; width: 100%; min-height: 0; display: block; }
 .panel-head { display: flex; gap: 10px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .panel-head > span:first-child { font-weight: 600; color: #fff; }
 .spec { grid-area: spec; } .now { grid-area: now; } .trail { grid-area: trail; } .mandala { grid-area: mandala; }
@@ -87,7 +87,7 @@ main {
 .status { position: fixed; bottom: 4px; left: 12px; font-size: 11px; pointer-events: none; }
 
 @media (max-width: 1100px) {
-  main { grid-template-columns: 1fr 1fr; grid-template-rows: 330px 260px 420px 470px 520px 560px 280px;
+  main { grid-template-columns: 1fr 1fr; grid-template-rows: 330px 260px 420px 470px 520px 780px 280px;
     grid-template-areas: "spec spec" "now now" "trail trail" "mandala mandala" "track track" "rhythm rhythm" "overtones guide"; }
 }
 
@@ -215,3 +215,7 @@ body.has-max { overflow: hidden; }
 .pg-move small { font-size: 9px; color: #c9a86a; font-weight: 400; }
 .panel-head .seg, .panel-head .btn, .panel-head select, .panel-head label { flex-shrink: 0; }
 .panel-head > span.muted { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+
+.shape-layers { display: flex; gap: 4px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; min-height: 30px; }
+.layer-chip { opacity: .5; }
+.layer-chip.on { opacity: 1; }

@@ -143,13 +143,29 @@ export class SongPanel {
         data: { spec: new Uint8Array(spec), ot: new Uint8Array(ot), js, onsetAt, chroma: chroma ? new Uint8Array(chroma) : null },
       };
     }
-    this.follow = 'mix';
+    this.follow = this.clearest();
     this.renderMixer();
     $('.player-title', this.root).textContent = meta.title;
     this.offset = 0; this.loopA = this.loopB = null; this.showLoop();
     this.showSa();
     this.hooks.onActive(true);
     this.refresh();
+  }
+
+  // the track whose pitch is easiest to follow: a full mix of a band rarely has one clear pitch
+  clearest() {
+    let best = 'mix', bestScore = -1;
+    this.clarity = {};
+    for (const [name, t] of Object.entries(this.tracks)) {
+      if (name === 'drums') continue;
+      const { conf, rms } = t.data.js;
+      let loud = 0, clear = 0;
+      for (let i = 0; i < conf.length; i++) if (rms[i] > -45) { loud++; if (conf[i] > 0.75) clear++; }
+      const score = conf.length ? clear / conf.length : 0;   // share of the whole song with a clear pitch
+      this.clarity[name] = score;
+      if (score > bestScore) { bestScore = score; best = name; }
+    }
+    return best;
   }
 
   close() {
@@ -195,7 +211,8 @@ export class SongPanel {
       upd();
       mix.appendChild(row);
       const opt = document.createElement('option');
-      opt.value = name; opt.textContent = name;
+      opt.value = name;
+      opt.textContent = name + (this.clarity && this.clarity[name] != null ? ` (clear pitch ${Math.round(this.clarity[name] * 100)}% of the song)` : '');
       follow.appendChild(opt);
     }
     follow.value = this.follow;

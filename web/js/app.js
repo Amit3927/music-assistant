@@ -253,20 +253,23 @@ async function init() {
   });
 
   // ---- song shape (3D) and the cycle tower share one panel ----
-  shape = new SongShape($('shape3d'), $('shape-legend'), songPanel);
+  shape = new SongShape($('shape3d'), $('shape-legend'), songPanel, $('shape2d'), $('shape-layers'));
   const rkind = $('rkind');
-  rkind.onclick = e => {
-    const v = e.target.dataset.v; if (!v) return;
-    rkind.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target));
+  const setKind = v => {
+    rkind.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === v));
     const cyc = v === 'cycle';
-    $('shape3d').classList.toggle('hidden', cyc); $('shape-legend').classList.toggle('hidden', cyc);
+    $('shape3d').classList.toggle('hidden', v !== '3d'); $('shape2d').classList.toggle('hidden', v !== 'tracks');
+    $('shape-layers').classList.toggle('hidden', cyc); $('shape-legend').classList.toggle('hidden', cyc);
     $('rhythm3d').classList.toggle('hidden', !cyc); $('rlegend').classList.toggle('hidden', !cyc);
     document.querySelector('.shape-ctl').classList.toggle('hidden', cyc); document.querySelector('.cycle-ctl').classList.toggle('hidden', !cyc);
+    if (!cyc) shape.setView(v);
     window.dispatchEvent(new Event('resize'));
   };
+  rkind.onclick = e => { if (e.target.dataset.v) setKind(e.target.dataset.v); };
+  setKind(shape.view === '3d' ? '3d' : 'tracks');
   const ssrc = $('shape-src');
   ssrc.onclick = e => { const v = e.target.dataset.v; if (!v) return; ssrc.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); shape.setMode(v); };
-  $('shape-fit').onclick = () => shape.fit();
+  $('shape-fit').onclick = () => { shape.fit(); if (shape.flat) { const whole = shape.mode === 'song' && songPanel.song; shape.flat.start = whole ? 0 : null; shape.flat.win = whole ? songPanel.song.duration || 30 : 30; shape.flat.dirty = true; } };
   $('shape-clear').onclick = () => shape.clear();
 
   // ---- every panel can grow to fill the window ----
