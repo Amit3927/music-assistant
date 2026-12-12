@@ -117,8 +117,9 @@ class LiveEngine:
     # - callback streams work on MME, DirectSound and WASAPI;
     # - DirectSound *blocking* reads return endless empty blocks or hang, so
     #   blocking reads are never used;
-    # - the array has 4 channels and only the first two carry sound, so the
-    #   engine opens every channel and mixes only the ones that have signal.
+    # - the array has 4 channels and only the first two carry sound, and
+    #   averaging those two cancels low notes, so the engine opens every
+    #   channel and uses the single loudest one.
     def start(self, device=None):
         import sounddevice as sd
         self.stop()
@@ -208,14 +209,15 @@ class LiveEngine:
         self.blocks_in += 1
         try:
             if indata.ndim == 2 and indata.shape[1] > 1:
-                # mix only the channels that carry sound (track each channel's level)
+                # Use the single loudest channel. Averaging is wrong for mic
+                # arrays: their channels can be phase-inverted pairs, and the
+                # average cancels the low notes of a guitar almost completely.
                 lv = np.sqrt(np.mean(indata ** 2, axis=0))
                 cp = self._chan_peak
                 if cp is None or len(cp) != len(lv):
                     cp = self._chan_peak = np.zeros(len(lv))
-                np.maximum(cp * 0.999, lv, out=cp)
-                live = cp >= cp.max() * 0.1   # within 20 dB of the loudest channel
-                block = indata[:, live].mean(axis=1)
+                np.maximum(cp * 0.9995, lv, out=cp)
+                block = indata[:, int(np.argmax(cp))]
             else:
                 block = indata[:, 0]
             self.blocks.put_nowait(block.astype(np.float32, copy=True))

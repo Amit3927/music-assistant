@@ -92,7 +92,7 @@ def stage_mic(sd, device, sr):
             worst = max(worst, gap); last = now
             overflows += bool(overflowed)
             per += 1; total += 1
-            levels.append(float(np.sqrt(np.mean(data[:, :2] ** 2)) + 1e-12))
+            levels.append(float(np.sqrt(np.mean(data[:, 0] ** 2)) + 1e-12))
             allpeak = max(allpeak, levels[-1])
             if now - t0 >= sec + STEP:
                 sec += STEP
@@ -118,7 +118,7 @@ def stage_engine(sd, device, sr):
         while time.time() - t0 < SECONDS:
             data, _ = stream.read(HOP)
             a = time.perf_counter()
-            fr = an.process(data[:, :2].mean(axis=1))
+            fr = an.process(data[:, 0])
             times.append((time.perf_counter() - a) * 1000)
             pitched += fr["f0"] > 0
             per += 1; total += 1
