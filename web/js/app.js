@@ -4,7 +4,8 @@ import './notes.js';
 import { Spectrogram } from './spectrogram.js';
 import { RagaTrail } from './trail.js';
 import { Overtones } from './overtones.js';
-import { Mandala, Track } from './mandala.js';
+import { Mandala } from './mandala.js';
+import { TrackView } from './track.js';
 import { SongShape } from './shape3d.js';
 import { RagaChooser } from './ragas.js';
 import { RhythmSculpture } from './rhythm3d.js';
@@ -50,7 +51,8 @@ async function init() {
   const mandala = new Mandala($('mandala'), () => { $('raga').value = 'Custom'; persist(); });
   const sculpture = new RhythmSculpture($('rhythm3d'), $('rlegend'));
   const guide = new Guide($('guide-feed'), sculpture);
-  const track = new Track($('track-chords'), $('track-notes'));
+  const track = new TrackView({ ladder: $('track-ladder'), chords: $('track-prog'), counts: $('track-counts') });
+  $('track-clear').onclick = () => track.clear();
   mandala.nowEl = $('wheel-now');
   let shape = null;
   const chords = new ChordView($('chord'), c => { mandala.setChord(c); if (c && c.src === 'you') { track.addChord(c); shape && shape.addChord(c); } });
@@ -81,8 +83,12 @@ async function init() {
   const chooser = new RagaChooser($('raga-chooser'), name => { setRaga(name); $('raga').value = name; persist(); });
   $('raga-open').onclick = () => { const h = $('ragas').classList.toggle('hidden'); if (!h) chooser.render(); };
   $('ragas-close').onclick = () => $('ragas').classList.add('hidden');
-  const showRaga = () => { $('trail-raga').textContent = `${state.raga} · ${[...state.allowed].sort((a, b) => a - b).length} notes allowed · lanes blink when you hit them`; };
+  const showRaga = () => { $('trail-raga').textContent = `${state.raga} · ${[...state.allowed].sort((a, b) => a - b).length} notes · green = play here, ✕ = off-limits`; };
   onSettings(showRaga); showRaga();
+  const tr = $('trail-range');
+  const syncRange = () => tr.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === trail.view));
+  tr.onclick = e => { if (!e.target.dataset.v) return; trail.setView(e.target.dataset.v); syncRange(); };
+  syncRange();
   const seg = (id, key) => {
     const el = $(id);
     const sync = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === state[key]));
@@ -94,7 +100,7 @@ async function init() {
   $('tol').value = state.tolerance; $('tolv').textContent = state.tolerance + '¢';
   $('tol').oninput = e => { state.tolerance = +e.target.value; $('tolv').textContent = state.tolerance + '¢'; settingsChanged(); persist(); };
   $('range').onchange = e => { const [a, b] = e.target.value.split(',').map(Number); spec.setRange(a, b); };
-  $('wheel-reset').onclick = () => { mandala.reset(); track.clear(); };
+  $('wheel-reset').onclick = () => mandala.reset();
 
   // find Sa from the last 30 s of your playing
   const pitchLog = [];

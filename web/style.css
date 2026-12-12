@@ -34,10 +34,11 @@ input[type=range] { width: 90px; }
 main {
   display: grid; gap: 8px; padding: 8px 8px 30px;
   grid-template-columns: 1.6fr 1fr 1fr;
-  grid-template-rows: 330px 470px 560px 280px;
+  grid-template-rows: 330px 470px 520px 560px 280px;
   grid-template-areas:
     "spec  spec    now"
     "trail mandala mandala"
+    "track track track"
     "rhythm rhythm rhythm"
     "overtones overtones guide";
 }
@@ -86,8 +87,8 @@ main {
 .status { position: fixed; bottom: 4px; left: 12px; font-size: 11px; pointer-events: none; }
 
 @media (max-width: 1100px) {
-  main { grid-template-columns: 1fr 1fr; grid-template-rows: 330px 260px 420px 470px 560px 280px;
-    grid-template-areas: "spec spec" "now now" "trail trail" "mandala mandala" "rhythm rhythm" "overtones guide"; }
+  main { grid-template-columns: 1fr 1fr; grid-template-rows: 330px 260px 420px 470px 520px 560px 280px;
+    grid-template-areas: "spec spec" "now now" "trail trail" "mandala mandala" "track track" "rhythm rhythm" "overtones guide"; }
 }
 
 .chord { text-align: center; border-top: 1px solid var(--line); padding-top: 8px; width: 90%; }
@@ -197,3 +198,20 @@ body.has-max { overflow: hidden; }
 .rc-info { font-size: 11px; color: var(--muted); line-height: 1.35; }
 .rc-info b { color: #cfcfe0; font-weight: 500; }
 .panel-head .readout + .expand { margin-left: 6px; }
+
+/* your track */
+.track { grid-area: track; }
+.panel canvas.track-ladder { flex: 1.15; }
+.track-low { flex: 1; display: flex; min-height: 0; border-top: 1px solid var(--line); }
+.track-prog { flex: 1.6; overflow-y: auto; padding: 8px; display: flex; flex-wrap: wrap; gap: 6px; align-content: flex-start; align-items: center; }
+.panel canvas.track-counts { flex: 1; min-width: 0; border-left: 1px solid var(--line); }
+.pg-card { display: flex; flex-direction: column; align-items: center; min-width: 74px; padding: 4px 8px; border-radius: 8px;
+  background: hsl(var(--h) 35% 14%); border: 1px solid hsl(var(--h) 55% 45%); }
+.pg-card b { font-size: 20px; color: hsl(var(--h) 80% 75%); font-weight: 600; line-height: 1.1; }
+.pg-card span { font-size: 12px; color: #e8e8f0; }
+.pg-card small { font-size: 10px; color: #aab; }
+.pg-card i { font-size: 10px; color: var(--muted); font-style: normal; }
+.pg-move { display: flex; flex-direction: column; align-items: center; font-size: 14px; color: #ffd98a; font-weight: 600; min-width: 26px; }
+.pg-move small { font-size: 9px; color: #c9a86a; font-weight: 400; }
+.panel-head .seg, .panel-head .btn, .panel-head select, .panel-head label { flex-shrink: 0; }
+.panel-head > span.muted { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
