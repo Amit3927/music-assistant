@@ -115,11 +115,13 @@ export class SongPanel {
     const names = meta.tracks;
     const stems = names.filter(n => n !== 'mix');
     for (const name of names) {
-      const [audio, spec, ot, js] = await Promise.all([
+      const [audio, spec, ot, js, chroma] = await Promise.all([
         fetch(`/api/library/${id}/${name}.ogg`).then(r => r.arrayBuffer()),
         fetch(`/api/library/${id}/${name}.spec`).then(r => r.arrayBuffer()),
         fetch(`/api/library/${id}/${name}.ot`).then(r => r.arrayBuffer()),
         fetch(`/api/library/${id}/${name}.json`).then(r => r.json()),
+        // songs analysed before chord support have no chroma file
+        fetch(`/api/library/${id}/${name}.chroma`).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null),
       ]);
       const buffer = await this.ctx.decodeAudioData(audio);
       const onsetAt = new Map();
@@ -130,7 +132,7 @@ export class SongPanel {
       this.tracks[name] = {
         buffer, gain, vol: 1, solo: false,
         mute: stems.length ? name === 'mix' : false,
-        data: { spec: new Uint8Array(spec), ot: new Uint8Array(ot), js, onsetAt },
+        data: { spec: new Uint8Array(spec), ot: new Uint8Array(ot), js, onsetAt, chroma: chroma ? new Uint8Array(chroma) : null },
       };
     }
     this.follow = 'mix';
@@ -277,8 +279,14 @@ export class SongPanel {
         ot.push([k + 1, -100 + a / 255 * 100, c]);
       }
     }
+    let chroma = null, bass = null;
+    if (d.chroma) {
+      const row = d.chroma.subarray(i * 13, i * 13 + 13);
+      if (row.some((v, k) => k < 12 && v > 0)) { chroma = Array.from(row.subarray(0, 12), v => v / 255); bass = row[12] === 255 ? null : row[12]; }
+    }
     emit({
       src: 'song',
+      chroma, bass,
       t: i / fps,
       rms: js.rms[i],
       f0: js.f0[i],

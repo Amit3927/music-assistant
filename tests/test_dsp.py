@@ -49,3 +49,17 @@ def test_suggest_sa_prefers_tonic_with_pa():
     d, a = 146.83, 220.0
     f0s = np.array([d] * 60 + [a] * 40 + [164.81] * 20)
     assert suggest_sa(f0s, np.ones(len(f0s)))["pc"] == 2  # D
+
+
+def test_chroma_and_bass_of_a_strummed_chord():
+    sr = 48000
+    t = np.arange(sr) / sr
+    am = [110.0, 164.81, 220.0, 261.63, 329.63]  # open A minor: A E A C E
+    x = sum(sum(0.2 / h * np.sin(2 * np.pi * f * h * t) for h in range(1, 8)) for f in am).astype(np.float32)
+    a = Analyzer(sr)
+    for i in range(20):
+        fr = a.process(x[i * HOP:(i + 1) * HOP])
+    c = fr["chroma"]
+    strong = {i for i, v in enumerate(c) if v > 0.4}
+    assert strong == {9, 0, 4}  # A, C, E
+    assert fr["bass"] == 9

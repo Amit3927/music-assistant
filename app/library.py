@@ -6,6 +6,7 @@ Everything lives under data/library/<id>/ on this machine:
   stems/*.ogg      separated stems (when Demucs is installed)
   <track>.spec     log-frequency spectrogram, NBANDS bytes per frame
   <track>.ot       overtones, 32 bytes per frame
+  <track>.chroma   pitch-class energy + bass note, 13 bytes per frame
   <track>.json     pitch, loudness, onsets per frame
   meta.json        status and track list
 """
@@ -64,6 +65,7 @@ def analyse_track(mono: np.ndarray, folder: Path, name: str,
     n = len(mono) // HOP
     spec = np.zeros((n, NBANDS), dtype=np.uint8)
     ot = np.zeros((n, 32), dtype=np.uint8)
+    chroma = np.zeros((n, 13), dtype=np.uint8)   # 12 pitch classes, then bass (255 = none)
     f0 = np.zeros(n, dtype=np.float32)
     conf = np.zeros(n, dtype=np.float32)
     rms = np.zeros(n, dtype=np.float32)
@@ -72,6 +74,9 @@ def analyse_track(mono: np.ndarray, folder: Path, name: str,
         fr = an.process(mono[i * HOP:(i + 1) * HOP])
         spec[i] = fr["spec"]
         ot[i] = pack_overtones(fr["ot"])
+        if fr["chroma"]:
+            chroma[i, :12] = np.round(np.array(fr["chroma"]) * 255).astype(np.uint8)
+        chroma[i, 12] = 255 if fr["bass"] is None else fr["bass"]
         f0[i] = fr["f0"]
         conf[i] = fr["conf"]
         rms[i] = fr["rms"]
@@ -81,6 +86,7 @@ def analyse_track(mono: np.ndarray, folder: Path, name: str,
             progress(i / max(1, n))
     spec.tofile(folder / f"{name}.spec")
     ot.tofile(folder / f"{name}.ot")
+    chroma.tofile(folder / f"{name}.chroma")
     w = np.clip((rms + 60) / 40, 0, 1) * conf
     sa = suggest_sa(f0, w)
     info = {
@@ -145,7 +151,7 @@ class Library:
 
     def file_path(self, sid: str, name: str) -> Path:
         self._meta_path(sid)
-        if not re.fullmatch(r"[A-Za-z0-9_\-]+\.(ogg|spec|ot|json)", name):
+        if not re.fullmatch(r"[A-Za-z0-9_\-]+\.(ogg|spec|ot|chroma|json)", name):
             raise KeyError(name)
         folder = self.root / sid
         for p in (folder / name, folder / "stems" / name):

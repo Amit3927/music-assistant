@@ -3,7 +3,7 @@
 A private practice space that listens to you play and lets you see sound in
 depth: the frequencies, the swaras you land on, how far you bend from them,
 the overtones of every note, and the shape of your rhythm. It thinks in ragas,
-taal and the ear. It never uses chord names, never plays a click, and never
+taal and the ear. Chord names stay hidden unless you turn them on. It never plays a click, and never
 gives you a score.
 
 Everything runs on your laptop. The server listens on `127.0.0.1` only, so
@@ -22,6 +22,20 @@ if you install that part.
 | **Overtones** | The first 16 harmonics of the note you're holding: their strength relative to the fundamental, which swara each one lands on (3rd = Pa, 5th = Ga, 7th = komal Ni…), and how far the pure harmonic sits from the fretted grid. A dot above or below a bar shows the string pulling that harmonic sharp or flat. |
 | **Rhythm sculpture** | See below. |
 | **Noticed** | Short observations, at most one every 12 seconds: where your phrases come to rest, which swara you're circling, a swara outside the raga that keeps coming up, a note you always play a little sharp, glides, which ragas your notes sit closest to, a 7-pulse shape running across your cycle, your tone getting brighter or darker. It doesn't teach or grade. Untick "on" to silence it. |
+
+### Chords (optional)
+
+Chord names are off by default. Tick **chords** in the top bar and the Now
+panel names the chord you're strumming, matched against a bank of 456 shapes
+(38 kinds, from power chords and triads through 7ths, 9ths, 11ths, 13ths,
+altered and sus chords, on all 12 roots). Under the name it shows the notes
+that make it up, both as Western notes and as swaras from your Sa, plus other
+names the same notes also fit. When a song is open, click the chord box to
+switch between hearing you and hearing the song.
+
+It reads the strongest pitches in the sound, so it works best on a clean
+strum. Low strings ringing on, or a single melody note, can give a partial
+match (a power chord or a bare triad).
 
 ### Pure or fretted
 
@@ -178,7 +192,7 @@ that's a different fix.
   `stems.py` (songs and Demucs), `main.py` (the local FastAPI server).
 - `web/` is the browser interface: plain JavaScript modules and a local copy of
   three.js (MIT license) for the 3D sculpture. No build step, no CDN.
-- Tests: `.\.venv\Scripts\python.exe -m pytest` and `node tests/periodicity.test.mjs`.
+- Tests: `.\.venv\Scripts\python.exe -m pytest`, `node tests/periodicity.test.mjs` and `node tests/chords.test.mjs`.
 
 ## Not in v0 yet
 

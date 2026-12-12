@@ -25,6 +25,7 @@
   <div class="group">
     <div class="seg" id="names"><button data-v="swara" class="on">Sa Re Ga</button><button data-v="western">C D E</button></div>
     <div class="seg" id="reference" title="what a swara's true place is"><button data-v="pure" class="on">pure</button><button data-v="equal">fretted</button></div>
+    <label title="name the chord you strum, from a bank of 456 shapes"><input type="checkbox" id="chords-on"> chords</label>
     <label title="how close counts as on the swara">± <input id="tol" type="range" min="5" max="50" value="25"><span id="tolv">25¢</span></label>
   </div>
   <div class="group right">
@@ -55,6 +56,7 @@
       <div class="needle-track"><div class="needle-mid"></div><div id="needle" class="needle"></div>
         <span class="needle-l">−50¢</span><span class="needle-r">+50¢</span></div>
       <div id="now-detail" class="muted now-detail"></div>
+      <div id="chord" class="chord hidden"></div>
     </div>
   </section>
 

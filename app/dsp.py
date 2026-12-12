@@ -148,6 +148,10 @@ class Analyzer:
 
         onset = self._onset(mag, rms_db, power, total)
 
+        chroma, bass = None, None
+        if voiced:
+            chroma, bass = self._chroma(mag)
+
         return {
             "t": round(t, 4),
             "rms": round(rms_db, 1),
@@ -157,7 +161,36 @@ class Analyzer:
             "centroid": round(centroid, 1),
             "ot": overtones,
             "onset": onset,
+            "chroma": chroma,
+            "bass": bass,
         }
+
+    def _chroma(self, mag: np.ndarray):
+        """Energy in each of the 12 pitch classes (0 = C), max = 1, from the
+        spectral peaks between 55 Hz and 2.1 kHz; and the bass note, the
+        pitch class of the lowest strong peak below 260 Hz (or None)."""
+        lo, hi = int(55 / self.df), int(2100 / self.df)
+        m = mag[lo - 1: hi + 2]
+        inner = (m[1:-1] > m[:-2]) & (m[1:-1] >= m[2:])
+        idx = np.nonzero(inner)[0] + 1
+        if len(idx) == 0:
+            return None, None
+        top = m[idx].max()
+        idx = idx[m[idx] > 0.04 * top]
+        a, b, c = np.log(m[idx - 1] + 1e-12), np.log(m[idx] + 1e-12), np.log(m[idx + 1] + 1e-12)
+        den = a - 2 * b + c
+        shift = np.where(np.abs(den) > 1e-12, 0.5 * (a - c) / np.where(den == 0, 1, den), 0.0)
+        freqs = (idx + lo - 1 + np.clip(shift, -1, 1)) * self.df
+        pcs = np.mod(np.round(12 * np.log2(freqs / 440.0) + 69), 12).astype(int)
+        w = m[idx]
+        chroma = np.bincount(pcs, weights=w, minlength=12)
+        chroma /= chroma.max()
+        bass = None
+        low = freqs < 260
+        if low.any():
+            strong = low & (w > 0.3 * w[low].max())
+            bass = int(pcs[strong][np.argmin(freqs[strong])])
+        return [round(float(v), 3) for v in chroma], bass
 
     def _bands(self, mag: np.ndarray) -> np.ndarray:
         out = np.empty(NBANDS, dtype=np.float64)

@@ -8,6 +8,7 @@ import { Mandala } from './mandala.js';
 import { RhythmSculpture } from './rhythm3d.js';
 import { Guide } from './guide.js';
 import { SongPanel } from './song.js';
+import { ChordView } from './chords.js';
 
 const $ = id => document.getElementById(id);
 const api = async (path, body) => {
@@ -21,7 +22,7 @@ const status = msg => ($('status').textContent = msg);
 // ---- settings, remembered in this browser only ----
 const saved = JSON.parse(localStorage.getItem('ma-settings') || '{}');
 Object.assign(state, { saPc: saved.saPc ?? 2, saOctave: saved.saOctave ?? 3, names: saved.names ?? 'swara', reference: saved.reference ?? 'pure', tolerance: saved.tolerance ?? 25 });
-const persist = () => localStorage.setItem('ma-settings', JSON.stringify({ saPc: state.saPc, saOctave: state.saOctave, names: state.names, reference: state.reference, tolerance: state.tolerance, raga: state.raga, custom: [...state.allowed], device: $('device').value }));
+const persist = () => localStorage.setItem('ma-settings', JSON.stringify({ saPc: state.saPc, saOctave: state.saOctave, names: state.names, reference: state.reference, tolerance: state.tolerance, raga: state.raga, custom: [...state.allowed], device: $('device').value, chords: $('chords-on').checked }));
 
 async function init() {
   const st = await api('/api/status');
@@ -34,7 +35,11 @@ async function init() {
   const mandala = new Mandala($('mandala'), () => { $('raga').value = 'Custom'; persist(); });
   const sculpture = new RhythmSculpture($('rhythm3d'), $('rlegend'));
   const guide = new Guide($('guide-feed'), sculpture);
+  const chords = new ChordView($('chord'));
   const views = [spec, trail, ot];
+  $('chords-on').checked = !!saved.chords;
+  chords.setEnabled(!!saved.chords);
+  $('chords-on').onchange = e => { chords.setEnabled(e.target.checked); persist(); };
 
   // ---- Sa, raga, names ----
   WESTERN.forEach((n, i) => $('sa').add(new Option(n, i)));
@@ -155,7 +160,7 @@ async function init() {
   $('songs-toggle').onclick = () => $('songs').classList.toggle('hidden');
   $('songs-close').onclick = () => $('songs').classList.add('hidden');
   new SongPanel($('song-panel'), {
-    onActive: on => { spec.showSong = on; ot.showSong = on; mandala.showSong = on; spec.dirty = true; },
+    onActive: on => { chords.setSongActive(on); spec.showSong = on; ot.showSong = on; mandala.showSong = on; spec.dirty = true; },
     onSuggestSa: pc => { state.saPc = pc; $('sa').value = pc; settingsChanged(); persist(); },
   });
 

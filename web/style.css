@@ -88,3 +88,8 @@ main {
   main { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(5, minmax(220px, 1fr)); height: auto;
     grid-template-areas: "spec spec" "now trail" "mandala overtones" "rhythm rhythm" "guide guide"; }
 }
+
+.chord { text-align: center; border-top: 1px solid var(--line); padding-top: 8px; width: 90%; }
+.chord-name { font-size: 34px; font-weight: 400; color: #ffd98a; line-height: 1.1; }
+.chord-name .slash { font-size: 22px; color: #c9a86a; }
+.chord-notes { font-size: 13px; margin-top: 2px; }
