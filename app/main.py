@@ -15,6 +15,7 @@ from pydantic import BaseModel
 
 from . import stems
 from .dsp import HOP, NBANDS, N_HARM, band_centers, DB_CEIL, DB_FLOOR
+from .feedback import Feedback
 from .library import Library
 from .live import LiveEngine
 
@@ -23,7 +24,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-12 build 11"
+VERSION = "2026-12-12 build 12"
 app = FastAPI(title="Music Assistant")
 
 
@@ -37,6 +38,7 @@ async def no_stale_pages(request, call_next):
     return response
 engine = LiveEngine(DATA)
 library = Library(DATA / "library")
+feedback = Feedback(DATA / "feedback")
 
 
 class StartReq(BaseModel):
@@ -196,6 +198,32 @@ async def ws_live(ws: WebSocket):
     finally:
         if push in engine.listeners:
             engine.listeners.remove(push)
+
+
+class FeedbackReq(BaseModel):
+    target: str
+    note: str
+    image: str | None = None
+
+
+@app.get("/api/feedback")
+def feedback_list():
+    return {"items": feedback.items(), "path": str(feedback.folder / "requests.md"),
+            "markdown": feedback.markdown()}
+
+
+@app.post("/api/feedback")
+def feedback_add(req: FeedbackReq):
+    if not req.note.strip():
+        raise HTTPException(400, "Write what you'd like changed.")
+    item = feedback.add(req.target, req.note, req.image, VERSION)
+    print(f"  Change request {item['id']} saved: {item['target']}", flush=True)
+    return item
+
+
+@app.delete("/api/feedback/{fid}")
+def feedback_delete(fid: int):
+    return {"removed": feedback.remove(fid)}
 
 
 @app.get("/")

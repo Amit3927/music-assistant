@@ -8,6 +8,8 @@ import { Mandala } from './mandala.js';
 import { RhythmSculpture } from './rhythm3d.js';
 import { Guide } from './guide.js';
 import { SongPanel } from './song.js';
+import { initFeedback } from './feedback.js';
+import { Tuner } from './tuner.js';
 import { ChordView } from './chords.js';
 
 const $ = id => document.getElementById(id);
@@ -218,6 +220,12 @@ async function init() {
     onActive: on => { chords.setSongActive(on); spec.showSong = on; ot.showSong = on; mandala.showSong = on; spec.dirty = true; },
     onSuggestSa: pc => { state.saPc = pc; $('sa').value = pc; settingsChanged(); persist(); },
   });
+
+  // ---- tuner and feedback ----
+  new Tuner($('tuner-panel'));
+  $('tuner-toggle').onclick = () => $('tuner').classList.toggle('hidden');
+  $('tuner-close').onclick = () => $('tuner').classList.add('hidden');
+  initFeedback();
 
   if (!listening) status('Press Start listening, then play. The space bar marks sam; F D S or J K L tap low, ring and click.');
 }

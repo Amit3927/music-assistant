@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Music Assistant</title>
-<link rel="stylesheet" href="/style.css?v=11">
+<link rel="stylesheet" href="/style.css?v=12">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22none%22 stroke=%22%2347d1c3%22 stroke-width=%222%22/%3E%3C/svg%3E">
 </head>
 <body>
@@ -30,8 +30,10 @@
     <label title="how close counts as on the swara">± <input id="tol" type="range" min="5" max="50" value="25"><span id="tolv">25¢</span></label>
   </div>
   <div class="group right">
+    <button id="fb-toggle" class="btn small" title="click any part of the app and write the change you want">feedback</button>
     <button id="freeze" class="btn small" title="freeze all views to look closely">freeze</button>
     <button id="record" class="btn rec" title="save this session to your laptop"><span class="dot"></span><span id="rectime"></span></button>
+    <button id="tuner-toggle" class="btn">Tuner</button>
     <button id="songs-toggle" class="btn">Songs</button>
   </div>
 </header>
@@ -102,8 +104,29 @@
   <p class="muted small">Songs and stems stay in the data folder on this laptop. Splitting runs on the CPU and takes a few minutes per song.</p>
 </aside>
 
+<aside id="tuner" class="drawer tuner hidden">
+  <div class="panel-head"><span>Tuner</span><button id="tuner-close" class="btn small">close</button></div>
+  <div id="tuner-panel"></div>
+  <p class="muted small">Needs listening on. Pick a string to tune only that one, or leave it automatic.</p>
+</aside>
+
+<aside id="fb-drawer" class="fb-drawer hidden">
+  <div class="panel-head"><span>Your change requests</span><span id="fb-count" class="muted"></span></div>
+  <p class="small">Click any panel, button or picture and write what you want different. Paste a screenshot with Ctrl+V if it helps. Press Esc or "done giving feedback" to use the app again.</p>
+  <div class="fb-actions"><button id="fb-general" class="btn small">note about the whole app</button><button id="fb-copy" class="btn small">copy all</button></div>
+  <div id="fb-list" class="fb-list"></div>
+  <p class="muted small">Saved on this laptop in<br><code id="fb-path"></code><br>Send that file (and any shot-N.png next to it) to Claude, or paste "copy all".</p>
+</aside>
+<div id="fb-box" class="fb-box hidden">
+  <div class="muted small">Change for</div>
+  <div id="fb-target" class="fb-target"></div>
+  <textarea id="fb-note" rows="5" placeholder="What should be different? Bigger, moved, removed, another colour, works differently..."></textarea>
+  <div id="fb-shot" class="fb-shot"></div>
+  <div class="fb-actions"><span id="fb-msg" class="small"></span><button id="fb-cancel" class="btn small">cancel</button><button id="fb-save" class="btn small primary">save (Ctrl+Enter)</button></div>
+</div>
+
 <div id="banner" class="banner hidden"><span id="banner-text"></span><button id="banner-close" class="btn small">ok</button></div>
 <div id="status" class="status muted"></div>
-<script type="module" src="/js/app.js?v=11"></script>
+<script type="module" src="/js/app.js?v=12"></script>
 </body>
 </html>
