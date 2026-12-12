@@ -400,6 +400,35 @@ def _set_state(folder: Path, **kw):
             time.sleep(0.05)
 
 
+def _swap_in(new: Path, old: Path):
+    """Replace old/ with new/. On Windows a folder can't be renamed while the
+    app is serving one of its files, so wait a little, then copy file by file."""
+    trash = old.with_name("edit.old")
+    for attempt in range(20):
+        try:
+            shutil.rmtree(trash, ignore_errors=True)
+            if old.exists():
+                old.rename(trash)
+            new.rename(old)
+            shutil.rmtree(trash, ignore_errors=True)
+            return
+        except OSError:
+            if trash.exists() and not old.exists():
+                trash.rename(old)
+            time.sleep(0.25)
+    old.mkdir(exist_ok=True)
+    keep = {p.name for p in new.iterdir()} | {"state.json"}
+    for p in new.iterdir():
+        shutil.copyfile(p, old / p.name)
+    for p in old.iterdir():
+        if p.name not in keep:
+            try:
+                p.unlink()
+            except OSError:
+                pass
+    shutil.rmtree(new, ignore_errors=True)
+
+
 def apply_to_song(folder: Path):
     """Renders the whole song with the saved edits into edit.new/, analyses
     the stems that changed, then swaps it in as edit/."""
@@ -433,11 +462,7 @@ def apply_to_song(folder: Path):
     old = folder / "edit"
     # keep the status file while swapping
     st = edit_state(folder)
-    shutil.rmtree(folder / "edit.old", ignore_errors=True)
-    if old.exists():
-        old.rename(folder / "edit.old")
-    new.rename(old)
-    shutil.rmtree(folder / "edit.old", ignore_errors=True)
+    _swap_in(new, old)
     took = int(time.time() - t_start)
     _set_state(folder, **{**st, "state": "ready", "progress": 1.0, "changed": changed,
                           "applied": time.time(), "message": f"Applied {len([o for o in ops if o['on']])} edits in {took // 60}:{took % 60:02d}. Changed: {', '.join(changed) or 'nothing'}."})

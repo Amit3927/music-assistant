@@ -219,3 +219,30 @@ body.has-max { overflow: hidden; }
 .shape-layers { display: flex; gap: 4px; align-items: center; padding: 4px 8px; border-bottom: 1px solid var(--line); flex-wrap: wrap; min-height: 30px; }
 .layer-chip { opacity: .5; }
 .layer-chip.on { opacity: 1; }
+
+/* ---- stem workbench (web/js/isolate.js) ---- */
+.wb { position: fixed; inset: 0; z-index: 40; background: var(--bg); display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; }
+.wb-head, .wb-tools, .wb-foot { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.wb-head b { font-size: 14px; color: #fff; }
+.wb-title { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.wb-gap { flex: 1; }
+.wb-sep { width: 1px; height: 22px; background: var(--line); }
+.wb-stemname { color: #fff; }
+.wb-help { min-height: 18px; }
+.wb-body { flex: 1; display: grid; grid-template-columns: 1fr 300px; gap: 8px; min-height: 0; }
+.wb-canvas-wrap { position: relative; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; min-height: 200px; background: #000; }
+.wb-canvas-wrap canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.wb-over { cursor: crosshair; touch-action: none; }
+.wb-readout { position: absolute; right: 8px; top: 6px; font-size: 11px; color: #ffd166; pointer-events: none; text-shadow: 0 0 4px #000; }
+.wb-side { border: 1px solid var(--line); border-radius: 8px; background: var(--panel); display: flex; flex-direction: column; min-height: 0; }
+.wb-side-head { display: flex; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.wb-side-head .btn { margin-left: auto; }
+.wb-list { overflow-y: auto; flex: 1; }
+.wb-empty { padding: 10px; }
+.wb-op { display: grid; grid-template-columns: auto auto 1fr auto auto; gap: 6px; align-items: center; padding: 6px 8px; border-bottom: 1px solid var(--line); cursor: pointer; }
+.wb-op.sel { background: #16162a; box-shadow: inset 3px 0 0 #ffd166; }
+.wb-op.off { opacity: .5; }
+.wb-dot { width: 10px; height: 10px; border-radius: 3px; }
+input[type=range].wb-scroll { width: 100%; }
+.wb-ab.on { background: #3a3415; border-color: #ffd166; }
+.wb-astat { max-width: 420px; }

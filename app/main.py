@@ -24,7 +24,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-12 build 18"
+VERSION = "2026-12-12 build 19"
 app = FastAPI(title="Music Assistant")
 
 
@@ -297,6 +297,21 @@ def iso_use(sid: str, req: IsoUse):
         raise HTTPException(400, "There are no applied edits yet.")
     library._update(sid, stem_set="edit" if req.set == "edit" else "split")
     return {"stem_set": library.get(sid)["stem_set"]}
+
+
+@app.get("/api/library/{sid}/isolate/file/{which}/{name}")
+def iso_file(sid: str, which: str, name: str):
+    """Analysis files of the machine split or of the applied edits, whichever is in use."""
+    import re as _re
+    folder = _song_folder(sid)
+    if which not in ("split", "edit") or not _re.fullmatch(r"[A-Za-z0-9_\-]+\.(spec|json)", name):
+        raise HTTPException(404, "Not found")
+    p = folder / "edit" / name if which == "edit" else folder / name
+    if which == "edit" and not p.exists():
+        p = folder / name          # a stem the edits didn't change
+    if not p.exists():
+        raise HTTPException(404, "Not found")
+    return FileResponse(p)
 
 
 @app.get("/api/library/{sid}/isolate/export")

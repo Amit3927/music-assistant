@@ -93,6 +93,34 @@ Then open the song and:
 Songs and stems are kept in `data/library/` on your laptop. Delete them from
 the list with ✕.
 
+### Fixing the stems by hand
+
+The machine split is a guess, and drums are where it misses most (guitar
+ringing inside the drum stem, a snare left in "other"). Press
+**✂ fix the stems by hand** under the player to open the workbench:
+
+- pick a stem at the top. "song, stem lit" shows the whole song with the part
+  this stem holds lit in orange, so sound in the wrong place stands out;
+- choose what should happen, then drag on the picture: a **box** (a time range
+  and a pitch range), a **time slice** (all pitches, to crop in time) or a
+  **band** (a pitch range for the whole song).
+  - *give to*: everything in the box goes to this stem (or only what one stem holds there);
+  - *take out of*: this stem lets go of it, to the stems that already hold that sound or to one you pick;
+  - *keep only hits in*: the stem keeps its sharp attacks and lets go of the ringing part;
+  - *pull hits into*: sharp attacks the other stems hold move into this stem;
+- select an edit and press **before**, **after** or **what changes** (keys 1, 2, 3).
+  The three loop together, so you can switch while listening;
+- **apply to the whole song** renders every stem again; the player and all
+  views then use your stems. "use machine split" switches back at any time;
+- **export WAV** saves the stem (or the selected edit's time range) as a
+  24-bit WAV at the song's own sample rate, in the song's `exports` folder.
+
+Nothing is lost on the way: outside your boxes every sample stays exactly as
+it was, and inside them sound only moves from one stem to another, so the
+stems still add up to the song. Edits are a list you can switch off, reorder
+or delete; the machine split is never overwritten. Songs split from build 19
+on also keep a lossless (FLAC) copy of each stem, which the workbench uses.
+
 ## Recording
 
 The round button in the top right records you, quietly, with no questions.
