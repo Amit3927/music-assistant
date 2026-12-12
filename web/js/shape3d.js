@@ -113,8 +113,11 @@ function dispose(group) {
 }
 
 export class SongShape {
-  constructor(container, legend, song) {
+  constructor(container, legend, song, flatCanvas, chipsEl) {
     this.el = container;
+    this.view = localStorage.getItem('shape.view') || 'tracks';   // 'tracks' (flat rows) or '3d'
+    this.hidden = new Set(JSON.parse(localStorage.getItem('shape.hidden') || '[]'));
+    this.chipsEl = chipsEl;
     this.legend = legend;
     this.song = song;               // the SongPanel, for its position and tracks
     this.mode = 'live';             // 'live' | 'song'
@@ -124,6 +127,7 @@ export class SongShape {
     this.curChord = null;
     this.fitNext = true;
     this.initScene();
+    if (flatCanvas) this.flat = new FlatTracks(flatCanvas, this);
     subscribe(f => this.onFrame(f));
     onSettings(() => { this.songBuilt = null; this.songCache = null; this.dirty = true; });
     setInterval(() => this.tick(), 250);
@@ -228,10 +232,12 @@ export class SongShape {
   }
 
   // ---------- build the shape ----------
-  tick() {
-    if (!this.dirty || !this.el.offsetParent) return;
+  visible() { return this.view === '3d' ? !!this.el.offsetParent : !!(this.flat && this.flat.canvas.offsetParent); }
+
+  tick(force = false) {
+    if (!this.dirty || !this.visible()) return;
     const now = performance.now();
-    if (this.mode === 'song' && this.songBuilt && now - (this.builtAt || 0) < 1500) return;
+    if (!force && this.mode === 'song' && this.songBuilt && now - (this.builtAt || 0) < 1500) return;
     this.builtAt = now;
     this.dirty = false;
     try { this.build(); } catch (e) { console.error(e); }
@@ -265,8 +271,39 @@ export class SongShape {
       chords = this.songCache.chords; beats = this.songCache.beats;
       this.songBuilt = true;
     }
-    this.draw(layers, t0, t1, chords, beats);
-    if (this.fitNext) { this.fitNext = false; this.fit(); }
+    this.data = { layers, t0, t1, chords, beats };
+    this.updateChips(layers);
+    if (this.view === '3d') {
+      const shown = {};
+      for (const [k, v] of Object.entries(layers)) if (!this.hidden.has(k)) shown[k] = v;
+      this.draw(shown, t0, t1, chords, beats);
+      if (this.fitNext) { this.fitNext = false; this.fit(); }
+    }
+    if (this.flat) this.flat.dirty = true;
+  }
+
+  // one on/off button per instrument that has something in it
+  updateChips(layers) {
+    const box = this.chipsEl;
+    if (!box) return;
+    const present = LAYERS.filter(n => layers[n] && (layers[n].notes.length || layers[n].onsets.length));
+    const key = present.join(',') + '|' + [...this.hidden].join(',');
+    if (key === this._chipKey) return;
+    this._chipKey = key;
+    box.innerHTML = present.length ? '<span class="muted small">show:</span>' : '';
+    for (const n of present) {
+      const b = document.createElement('button');
+      b.className = 'btn small layer-chip' + (this.hidden.has(n) ? '' : ' on');
+      b.textContent = n;
+      b.title = 'show or hide this layer (shift-click: only this one)';
+      b.onclick = e => {
+        if (e.shiftKey) { this.hidden = new Set(present.filter(x => x !== n)); }
+        else if (this.hidden.has(n)) this.hidden.delete(n); else this.hidden.add(n);
+        localStorage.setItem('shape.hidden', JSON.stringify([...this.hidden]));
+        this._chipKey = null; this.songBuilt = null; this.dirty = true; this.tick(true);
+      };
+      box.appendChild(b);
+    }
   }
 
   clearContent(msg) {
@@ -423,7 +460,9 @@ export class SongShape {
   }
 
   fit() {
-    const [x0, x1] = this.span || [-LIVE_S, 0];
+    let [x0, x1] = this.span || [-LIVE_S, 0];
+    // a long song as a whole is a thin streak; frame the next minute around the playhead instead
+    if (this.mode === 'song' && x1 - x0 > 90 && this.song) { const p = this.x(this.song.position()); x0 = p - 10; x1 = p + 50; }
     const FLOOR = this.floor ?? -2, TOP = this.top ?? 6;
     const cx = (x0 + x1) / 2, w = Math.max(20, x1 - x0);
     const yMid = (FLOOR + TOP) / 2, zMid = zOf(LAYERS[LAYERS.length - 1]) / 2;
@@ -437,10 +476,18 @@ export class SongShape {
   showLegend() {
     if (!this.legend) return;
     const s = this.song && this.song.song;
+    const which = this.mode === 'song' ? (s ? ` · song: ${s.title}` : ' · open a song in Songs, then pick "reference song"') : ' · you, live';
+    if (this.view === 'tracks') {
+      this.legend.innerHTML = `One row per instrument, always in the same order. In each row: <b>green lanes</b> = notes of the raga, <b>hatched red</b> = off-limits, white = Sa; blocks = notes (red = outside the raga; outlined = sounding now). Chords across the top, <b>gold lines</b> = sam, faint lines = beats, yellow line = playhead. The show: buttons switch rows on and off (shift-click = only that one). Wheel = zoom in time, drag = move, double-click = follow again, fit = whole song${which}`;
+      return;
+    }
     this.legend.innerHTML = `<b>time</b> runs left → right · <b>height</b> = swara (white Sa, teal in the raga, red outside) · <b>depth</b> = layers in fixed order: ${LAYERS.join(', ')} · <b>coloured bar</b> on top = chords (one colour per root) · floor posts = strikes, floor lines = beats, gold = sam · lines between layers = same note (teal) or a fifth/fourth apart (gold)${this.mode === 'song' ? (s ? ` · song: ${s.title}` : ' · open a song in Songs') : ' · last 40 s'} · drag to turn, wheel to zoom, right-drag to move`;
   }
 
+  setView(v) { this.view = v; localStorage.setItem('shape.view', v); this.showLegend(); this.songBuilt = null; this.dirty = true; this.fitNext = true; setTimeout(() => this.tick(true), 0); }
+
   render() {
+    if (this.flat && this.view === 'tracks') this.flat.render();
     if (!this.el.offsetParent) return;
     const FLOOR = this.floor ?? -2, TOP = this.top ?? 6;
     if (this.mode === 'song' && this.song && this.song.song && this.span) {
@@ -460,5 +507,176 @@ export class SongShape {
     } else this.playhead.visible = false;
     this.controls.update();
     this.renderer.render(this.scene, this.camera);
+  }
+}
+
+
+// Flat view of the same template: one row per layer, top to bottom in the fixed
+// order, each row with its own raga lanes (green = in the raga, hatched red = off
+// limits), notes as blocks, strikes on the drum row, chords across the top,
+// beats and sam as vertical lines through every row, and a playhead.
+export class FlatTracks {
+  constructor(canvas, shape) {
+    this.canvas = canvas; this.shape = shape;
+    this.ctx = canvas.getContext('2d');
+    this.win = 30;          // seconds across
+    this.start = null;      // left edge when not following
+    this.dirty = true;
+    this.ranges = {};
+    let drag = null;
+    canvas.addEventListener('mousedown', e => (drag = { x: e.clientX, s: this.left() }));
+    window.addEventListener('mouseup', () => (drag = null));
+    canvas.addEventListener('mousemove', e => {
+      if (drag) { this.start = drag.s - (e.clientX - drag.x) / canvas.clientWidth * this.win; this.dirty = true; }
+      const r = canvas.getBoundingClientRect(); this.mouse = { x: e.clientX - r.left, y: e.clientY - r.top }; this.dirty = true;
+    });
+    canvas.addEventListener('mouseleave', () => { this.mouse = null; this.dirty = true; });
+    canvas.addEventListener('dblclick', () => { this.start = null; this.dirty = true; });
+    canvas.addEventListener('wheel', e => {
+      e.preventDefault();
+      const r = canvas.getBoundingClientRect();
+      const frac = (e.clientX - r.left - this.L) / Math.max(1, r.width - this.L);
+      const at = this.left() + frac * this.win;
+      this.win = Math.max(4, Math.min(1200, this.win * Math.exp(e.deltaY * 0.0015)));
+      if (this.start != null) this.start = at - frac * this.win;
+      this.dirty = true;
+    }, { passive: false });
+  }
+
+  now() {
+    const sh = this.shape;
+    if (sh.mode === 'song' && sh.song && sh.song.song) return sh.song.position();
+    return sh.lastT ?? 0;
+  }
+  // left edge: follows the playhead (song) or now (live) unless you dragged
+  left() {
+    if (this.start != null) return this.start;
+    const sh = this.shape;
+    return sh.mode === 'song' ? this.now() - this.win * 0.3 : this.now() - this.win;
+  }
+
+  range(name, notes) {
+    // per-layer pitch window from its own notes, so every row is readable
+    const key = name + ':' + notes.length;
+    if (this.ranges[name] && this.ranges[name].key === key) return this.ranges[name];
+    const cs = notes.map(n => n.oct * 12 + Math.round(swaraCents(n.idx) / 100)).sort((a, b) => a - b);
+    let lo = -2, hi = 14;
+    if (cs.length > 4) { lo = cs[Math.floor(cs.length * 0.05)] - 1; hi = cs[Math.ceil(cs.length * 0.95) - 1] + 1; }
+    if (hi - lo < 12) { const m = Math.round((hi + lo) / 2); lo = m - 6; hi = m + 6; }
+    if (hi - lo > 24) { const m = Math.round((hi + lo) / 2); lo = m - 12; hi = m + 12; }
+    return (this.ranges[name] = { key, lo, hi });
+  }
+
+  render() {
+    const c = this.canvas;
+    if (!c.offsetParent) return;
+    const sh = this.shape;
+    const playing = sh.mode === 'song' ? sh.song && sh.song.playing : true;
+    if (!this.dirty && !playing) return;
+    this.dirty = false;
+    const r = c.getBoundingClientRect(), dpr = devicePixelRatio;
+    const W = Math.round(r.width * dpr), H = Math.round(r.height * dpr);
+    if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+    const ctx = this.ctx;
+    ctx.fillStyle = '#07070d'; ctx.fillRect(0, 0, W, H);
+    const d = sh.data;
+    ctx.font = `${12 * dpr}px system-ui`;
+    if (!d) { ctx.fillStyle = '#889'; ctx.fillText(sh.mode === 'song' ? 'Open a song in Songs, then choose "reference song".' : 'Play and your notes appear here.', 20 * dpr, 30 * dpr); return; }
+    const L = this.L = 92 * dpr;
+    const t0 = this.left(), t1 = t0 + this.win;
+    const xOf = t => L + (t - t0) / this.win * (W - L);
+    const rows = LAYERS.filter(n => d.layers[n] && !sh.hidden.has(n) && (d.layers[n].notes.length || d.layers[n].onsets.length || (n === 'you' && sh.mode === 'live')));
+    const CH = 30 * dpr, AX = 18 * dpr;
+    const rowH = (H - CH - AX) / Math.max(1, rows.length);
+    if (!this.hatch) {
+      const hc = document.createElement('canvas'); hc.width = hc.height = 8;
+      const hx = hc.getContext('2d'); hx.strokeStyle = 'rgba(255,70,90,0.25)'; hx.lineWidth = 1;
+      hx.beginPath(); hx.moveTo(0, 8); hx.lineTo(8, 0); hx.stroke();
+      this.hatch = ctx.createPattern(hc, 'repeat');
+    }
+    // chords across the top
+    for (const ch of d.chords) {
+      const a = Math.max(L, xOf(ch.t0)), b = Math.min(W, xOf(ch.t1));
+      if (b <= a) continue;
+      const hue = ((ch.root * 7) % 12) * 30;
+      ctx.fillStyle = `hsl(${hue} 45% 22%)`; ctx.fillRect(a + 1, 3 * dpr, b - a - 2, CH - 7 * dpr);
+      ctx.fillStyle = `hsl(${hue} 80% 75%)`; ctx.font = `600 ${12 * dpr}px system-ui`;
+      if (b - a > 26 * dpr) ctx.fillText(ch.name, a + 4 * dpr, CH - 11 * dpr);
+    }
+    ctx.fillStyle = '#aab'; ctx.font = `${11 * dpr}px system-ui`; ctx.fillText('chords', 8 * dpr, CH - 11 * dpr);
+
+    const pos = this.now();
+    rows.forEach((name, k) => {
+      const y0 = CH + k * rowH, y1 = y0 + rowH;
+      const layer = d.layers[name];
+      ctx.fillStyle = '#0b0b14'; ctx.fillRect(0, y0, L, rowH);
+      if (name === 'drums') {
+        ctx.fillStyle = '#101018'; ctx.fillRect(L, y0, W - L, rowH);
+        for (const o of layer.onsets) {
+          if (o.t < t0 || o.t > t1) continue;
+          const x = xOf(o.t), h = (rowH - 8 * dpr) * Math.min(1, 0.25 + o.strength);
+          ctx.fillStyle = o.voice === 0 ? '#ff8a3d' : o.voice === 2 ? '#c58cff' : '#47d1c3';
+          ctx.fillRect(x - 1 * dpr, y1 - 4 * dpr - h, 2.5 * dpr, h);
+        }
+      } else {
+        const { lo, hi } = this.range(name, layer.notes);
+        const n = hi - lo + 1, lh = (rowH - 4 * dpr) / n;
+        const yOf = semi => y1 - 2 * dpr - (semi - lo + 0.5) * lh;
+        for (let sm = lo; sm <= hi; sm++) {
+          const i = ((sm % 12) + 12) % 12, oct = Math.floor(sm / 12);
+          const inside = state.allowed.has(i), y = yOf(sm);
+          if (inside) { ctx.fillStyle = i === 0 ? '#1d1d2c' : '#0c2522'; ctx.fillRect(L, y - lh / 2, W - L, lh); }
+          else { ctx.fillStyle = '#120a0e'; ctx.fillRect(L, y - lh / 2, W - L, lh); ctx.fillStyle = this.hatch; ctx.fillRect(L, y - lh / 2, W - L, lh); }
+          ctx.fillStyle = '#05050a'; ctx.fillRect(L, y + lh / 2 - 0.5 * dpr, W - L, 1 * dpr);
+          if ((inside && lh >= 7 * dpr) || i === 0) {
+            ctx.fillStyle = i === 0 ? '#fff' : '#7fe3d8'; ctx.font = `${i === 0 ? 600 : 400} ${Math.max(8, Math.min(11, lh / dpr)) * dpr}px system-ui`;
+            ctx.fillText(label(i, oct), L - 30 * dpr, y + 4 * dpr);
+          }
+        }
+        for (const nt of layer.notes) {
+          if (nt.t1 < t0 || nt.t0 > t1) continue;
+          const sm = nt.oct * 12 + Math.round(swaraCents(nt.idx) / 100);
+          if (sm < lo || sm > hi) continue;
+          const a = xOf(nt.t0), b = Math.max(a + 2 * dpr, xOf(nt.t1)), y = yOf(sm);
+          const now = sh.mode === 'song' && nt.t0 <= pos && nt.t1 >= pos;
+          ctx.fillStyle = nt.idx === 0 ? '#e8e8f0' : nt.inRaga ? '#2fbfb0' : '#ff4d63';
+          ctx.globalAlpha = now ? 1 : Math.max(0.55, Math.min(0.95, (nt.loud + 60) / 45));
+          ctx.fillRect(a, y - lh * 0.42, b - a, lh * 0.84);
+          ctx.globalAlpha = 1;
+          if (now) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 1.5 * dpr; ctx.strokeRect(a, y - lh * 0.42, b - a, lh * 0.84); }
+          if (b - a > 22 * dpr && lh > 10 * dpr) { ctx.fillStyle = '#04110f'; ctx.font = `600 ${Math.min(11, lh / dpr * 0.8) * dpr}px system-ui`; ctx.fillText(label(nt.idx, nt.oct), a + 3 * dpr, y + 4 * dpr); }
+        }
+      }
+      ctx.fillStyle = '#fff'; ctx.font = `600 ${13 * dpr}px system-ui`; ctx.fillText(name, 8 * dpr, y0 + 18 * dpr);
+      ctx.fillStyle = '#2a2a40'; ctx.fillRect(0, y1 - 1 * dpr, W, 1.5 * dpr);
+    });
+    // beats and sam through every row
+    for (const b of d.beats) {
+      if (b.t < t0 || b.t > t1) continue;
+      const x = xOf(b.t);
+      ctx.fillStyle = b.sam ? 'rgba(255,209,102,0.55)' : 'rgba(255,255,255,0.07)';
+      ctx.fillRect(x, CH, b.sam ? 1.5 * dpr : 1 * dpr, H - CH - AX);
+    }
+    // time axis
+    ctx.fillStyle = '#889'; ctx.font = `${10 * dpr}px system-ui`;
+    const step = [1, 2, 5, 10, 15, 30, 60, 120][[1, 2, 5, 10, 15, 30, 60, 120].findIndex(s => this.win / s <= 12)] || 300;
+    for (let t = Math.ceil(t0 / step) * step; t <= t1; t += step) {
+      const x = xOf(t);
+      const s = Math.abs(t), lab = `${t < 0 ? '−' : ''}${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+      ctx.fillRect(x, H - AX, 1, 5 * dpr); ctx.fillText(sh.mode === 'live' ? lab.replace(/^/, '') : lab, x + 3 * dpr, H - 5 * dpr);
+    }
+    // playhead
+    if (sh.mode === 'song' && pos >= t0 && pos <= t1) {
+      const x = xOf(pos);
+      ctx.fillStyle = '#ffd166'; ctx.fillRect(x - 1 * dpr, 0, 2 * dpr, H - AX);
+    }
+    if (this.mouse) {
+      const x = this.mouse.x * dpr;
+      if (x > L) {
+        const t = t0 + (x - L) / (W - L) * this.win;
+        ctx.fillStyle = 'rgba(255,255,255,0.35)'; ctx.fillRect(x, CH, 1, H - CH - AX);
+        const s = Math.abs(t); ctx.fillStyle = '#dde'; ctx.fillText(`${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`, x + 4 * dpr, CH + 12 * dpr);
+      }
+    }
   }
 }
