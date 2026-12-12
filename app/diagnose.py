@@ -1,6 +1,7 @@
-"""Live-audio diagnosis. Close the app first, then run (with your input number):
+"""Live-audio diagnosis. Close the app first, then run:
 
-    .\\.venv\\Scripts\\python.exe -m app.diagnose 5
+    .\\.venv\\Scripts\\python.exe -m app.diagnose        (tests every input every way)
+    .\\.venv\\Scripts\\python.exe -m app.diagnose 5      (mic, analysis, WebSocket for input 5)
 
 It runs three 10-second stages and prints one line per second, so we can see
 exactly where the sound stops:
@@ -56,6 +57,7 @@ def stage_mic(sd, device, sr):
     stream.start()
     t0 = time.time(); last = t0; per = 0; sec = 0; total = 0; worst = 0.0; overflows = 0; levels = []
     w = Watch("mic")
+    allpeak = 0.0
     try:
         while time.time() - t0 < SECONDS:
             data, overflowed = stream.read(HOP)
@@ -68,6 +70,7 @@ def stage_mic(sd, device, sr):
             overflows += bool(overflowed)
             per += 1; total += 1
             levels.append(float(np.sqrt(np.mean(data ** 2)) + 1e-12))
+            allpeak = max(allpeak, levels[-1])
             if now - t0 >= sec + STEP:
                 sec += STEP
                 line("MIC", sec, per, f"level {20 * np.log10(max(levels)):6.1f} dB")
@@ -76,8 +79,9 @@ def stage_mic(sd, device, sr):
         w.on = False
         stream.stop(); stream.close()
     expected = SECONDS * sr / HOP
-    print(f"  MIC result: {total} blocks (expected about {expected:.0f}), longest gap {worst:.2f} s, overflows {overflows}", flush=True)
-    return total >= 0.8 * expected
+    peak = 20 * np.log10(max(allpeak, 1e-12))
+    print(f"  MIC result: {total} blocks (expected about {expected:.0f}), loudest {peak:.1f} dB, longest gap {worst:.2f} s, overflows {overflows}", flush=True)
+    return 0.8 * expected <= total <= 1.3 * expected and peak > -80
 
 
 def stage_engine(sd, device, sr):
@@ -86,13 +90,14 @@ def stage_engine(sd, device, sr):
     an = Analyzer(sr)
     stream = sd.InputStream(device=device, channels=1, samplerate=sr, blocksize=HOP, dtype="float32")
     stream.start()
-    t0 = time.time(); per = 0; sec = 0; total = 0; times = []
+    t0 = time.time(); per = 0; sec = 0; total = 0; times = []; pitched = 0
     try:
         while time.time() - t0 < SECONDS:
             data, _ = stream.read(HOP)
             a = time.perf_counter()
             fr = an.process(data[:, 0])
             times.append((time.perf_counter() - a) * 1000)
+            pitched += fr["f0"] > 0
             per += 1; total += 1
             if time.time() - t0 >= sec + STEP:
                 sec += STEP
@@ -102,7 +107,9 @@ def stage_engine(sd, device, sr):
         stream.stop(); stream.close()
     budget = HOP / sr * 1000
     print(f"  ENGINE result: {total} frames, analysis {np.mean(times):.1f} ms avg / {max(times):.1f} ms max (must stay under {budget:.0f} ms)", flush=True)
-    return np.mean(times) < budget
+    expected = SECONDS * sr / HOP
+    print(f"  ENGINE frames with a pitch: {pitched}", flush=True)
+    return np.mean(times) < budget and 0.8 * expected <= total <= 1.3 * expected and pitched > 0
 
 
 def stage_server(device):
@@ -151,11 +158,75 @@ def stage_server(device):
         server.should_exit = True
         th.join(timeout=3)
     print(f"  SERVER result: {got} frames over the WebSocket, longest gap {worst:.2f} s", flush=True)
-    return got > SECONDS * 20
+    return SECONDS * 30 < got < SECONDS * 60
+
+
+def matrix(sd):
+    """Try every input, every Windows audio system, callback and blocking reads,
+    with all of the mic's channels, for 4 seconds each."""
+    apis = sd.query_hostapis()
+    rows = []
+    devs = [(i, d) for i, d in enumerate(sd.query_devices())
+            if d["max_input_channels"] > 0 and "WDM-KS" not in apis[d["hostapi"]]["name"]]
+    print(f"\nTesting {len(devs)} inputs x 2 ways, 4 s each. Strum the whole time.\n")
+    print(f"  {'in':>3} {'audio system':22s} {'way':8s} {'ch':>2} {'blocks/s':>9} {'loudest':>8}  per-channel dB          verdict")
+    for i, d in devs:
+        api = apis[d["hostapi"]]["name"]
+        ch = int(min(d["max_input_channels"], 4))
+        sr = float(d["default_samplerate"])
+        for way in ("callback", "blocking"):
+            peaks = np.zeros(ch); n = 0; err = None
+            try:
+                if way == "callback":
+                    def cb(indata, frames, t, status):
+                        nonlocal n
+                        n += 1
+                        np.maximum(peaks, np.sqrt(np.mean(indata ** 2, axis=0)), out=peaks)
+                    with sd.InputStream(device=i, channels=ch, samplerate=sr, blocksize=HOP, dtype="float32", callback=cb):
+                        time.sleep(4.0)
+                else:
+                    with sd.InputStream(device=i, channels=ch, samplerate=sr, blocksize=HOP, dtype="float32") as st:
+                        t0 = time.time()
+                        while time.time() - t0 < 4.0:
+                            data, _ = st.read(HOP)
+                            n += 1
+                            np.maximum(peaks, np.sqrt(np.mean(data ** 2, axis=0)), out=peaks)
+            except Exception as e:
+                err = str(e)[:40]
+            rate = n / 4.0
+            expected = sr / HOP
+            db = 20 * np.log10(np.maximum(peaks, 1e-12))
+            loud = float(db.max()) if len(db) else -240
+            if err:
+                verdict = "won't open: " + err
+            elif rate > expected * 1.5:
+                verdict = "BROKEN (empty blocks)"
+            elif rate < expected * 0.7:
+                verdict = "too few blocks" if rate else "no blocks at all"
+            elif loud < -80:
+                verdict = "silent"
+            else:
+                verdict = "GOOD"
+            rows.append((verdict == "GOOD", loud, i, api, way))
+            chs = " ".join(f"{v:5.0f}" for v in db)
+            print(f"  {i:3d} {api[:22]:22s} {way:8s} {ch:2d} {rate:9.0f} {loud:8.1f}  {chs:22s}  {verdict}", flush=True)
+    good = sorted([r for r in rows if r[0]], key=lambda r: -r[1])
+    print()
+    if good:
+        _, loud, i, api, way = good[0]
+        print(f"BEST: input {i} [{api}] with {way} reads ({loud:.0f} dB).")
+    else:
+        print("No input delivered real sound in both rate and level.")
+    print("Please send a screenshot of this whole window.")
 
 
 def main():
     import sounddevice as sd
+    if len(sys.argv) == 1:
+        print("Music Assistant mic matrix")
+        print(f"  Python {platform.python_version()}, sounddevice {sd.__version__}, {sd.get_portaudio_version()[1]}")
+        matrix(sd)
+        return
     device = int(sys.argv[1]) if len(sys.argv) > 1 and sys.argv[1].isdigit() else None
     print("Music Assistant live diagnosis")
     print(f"  Python {platform.python_version()} on {platform.platform()}")
