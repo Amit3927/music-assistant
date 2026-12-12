@@ -235,6 +235,17 @@ def main():
     args = ap.parse_args()
     url = f"http://127.0.0.1:{args.port}/"
     _no_quickedit()
+    import socket
+    probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        probe.bind(("127.0.0.1", args.port))
+    except OSError:
+        print(f"\n  Another copy of Music Assistant (or another program) is already using port {args.port}.\n"
+              "  The browser would show that old copy, not this one. Close the other PowerShell window,\n"
+              "  or run:  Get-Process python | Stop-Process -Force   and start again.\n")
+        raise SystemExit(1)
+    finally:
+        probe.close()
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     print(f"\n  Music Assistant ({VERSION}) is running at {url}\n  Close this window to stop it.\n")
