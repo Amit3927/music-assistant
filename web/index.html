@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Assistant</title>
+<link rel="stylesheet" href="/style.css">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22none%22 stroke=%22%2347d1c3%22 stroke-width=%222%22/%3E%3C/svg%3E">
+</head>
+<body>
+<header>
+  <div class="brand">Music Assistant</div>
+  <div class="group">
+    <button id="listen" class="btn primary">Start listening</button>
+    <select id="device" title="microphone"></select>
+    <label title="sounds quieter than this are ignored">gate <input id="gate" type="range" min="-90" max="-20" value="-58"></label>
+    <button id="calibrate" class="btn small" title="stay silent for 2 seconds">quiet room</button>
+  </div>
+  <div class="group">
+    <label>Sa <select id="sa"></select></label>
+    <select id="octave" title="octave of Sa"><option value="2">low</option><option value="3" selected>mid</option><option value="4">high</option></select>
+    <button id="findsa" class="btn small" title="guess Sa from the last 30 s of your playing">find Sa</button>
+    <label>raga <select id="raga"></select></label>
+  </div>
+  <div class="group">
+    <div class="seg" id="names"><button data-v="swara" class="on">Sa Re Ga</button><button data-v="western">C D E</button></div>
+    <div class="seg" id="reference" title="what a swara's true place is"><button data-v="pure" class="on">pure</button><button data-v="equal">fretted</button></div>
+    <label title="how close counts as on the swara">± <input id="tol" type="range" min="5" max="50" value="25"><span id="tolv">25¢</span></label>
+  </div>
+  <div class="group right">
+    <button id="freeze" class="btn small" title="freeze all views to look closely">freeze</button>
+    <button id="record" class="btn rec" title="save this session to your laptop"><span class="dot"></span><span id="rectime"></span></button>
+    <button id="songs-toggle" class="btn">Songs</button>
+  </div>
+</header>
+
+<main>
+  <section class="panel spec">
+    <div class="panel-head">
+      <span>Spectrogram</span>
+      <select id="range">
+        <option value="60,1500">fundamentals</option>
+        <option value="60,5000" selected>guitar</option>
+        <option value="40,12000">everything</option>
+      </select>
+      <span id="spec-readout" class="muted readout"></span>
+    </div>
+    <canvas id="spec"></canvas>
+  </section>
+
+  <section class="panel now">
+    <div class="panel-head"><span>Now</span></div>
+    <div class="now-body">
+      <div id="now-swara" class="now-swara">·</div>
+      <div class="needle-track"><div class="needle-mid"></div><div id="needle" class="needle"></div>
+        <span class="needle-l">−50¢</span><span class="needle-r">+50¢</span></div>
+      <div id="now-detail" class="muted now-detail"></div>
+    </div>
+  </section>
+
+  <section class="panel trail">
+    <div class="panel-head"><span>Raga map</span><span class="muted">green lanes inside the raga, red outside · trail = your pitch</span></div>
+    <canvas id="trail"></canvas>
+  </section>
+
+  <section class="panel mandala">
+    <div class="panel-head"><span>Swara wheel</span><button id="wheel-reset" class="btn small">clear</button></div>
+    <canvas id="mandala"></canvas>
+  </section>
+
+  <section class="panel overtones">
+    <div class="panel-head"><span>Overtones</span></div>
+    <canvas id="ot"></canvas>
+  </section>
+
+  <section class="panel rhythm">
+    <div class="panel-head">
+      <span>Rhythm sculpture</span>
+      <div class="seg" id="rsrc"><button data-v="you" class="on">you</button><button data-v="song">song</button><button data-v="both">both</button></div>
+      <select id="taal"></select>
+      <button id="hold" class="btn small" title="keep this cycle length">hold</button>
+      <button id="sam" class="btn small" title="mark sam here (space bar)">sam</button>
+      <div class="seg" id="rview"><button data-v="tower" class="on">tower</button><button data-v="top">from above</button></div>
+      <button id="rclear" class="btn small">clear</button>
+    </div>
+    <div id="rhythm3d"></div>
+    <div id="rlegend" class="legend muted"></div>
+  </section>
+
+  <section class="panel guide">
+    <div class="panel-head"><span>Noticed</span><label class="muted"><input type="checkbox" id="guide-on" checked> on</label></div>
+    <div id="guide-feed" class="guide-feed"><div class="muted">Play for a minute and observations will show up here. Nothing is graded.</div></div>
+  </section>
+</main>
+
+<aside id="songs" class="drawer hidden">
+  <div class="panel-head"><span>Reference songs</span><button id="songs-close" class="btn small">close</button></div>
+  <div id="song-panel"></div>
+  <p class="muted small">Songs and stems stay in the data folder on this laptop. Splitting runs on the CPU and takes a few minutes per song.</p>
+</aside>
+
+<div id="status" class="status muted"></div>
+<script type="module" src="/js/app.js"></script>
+</body>
+</html>

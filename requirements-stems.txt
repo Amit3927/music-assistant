@@ -1,0 +1,4 @@
+# Optional: stem separation (drums, bass, guitar, piano, vocals, other) on the CPU.
+# On Windows the PyPI build of torch is the CPU one, about 200 MB.
+torch>=2.1
+demucs>=4.1

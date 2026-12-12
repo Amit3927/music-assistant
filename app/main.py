@@ -1,0 +1,199 @@
+"""Local server. Listens on 127.0.0.1 only, so nothing leaves the laptop."""
+from __future__ import annotations
+
+import argparse
+import asyncio
+import os
+import threading
+import webbrowser
+from pathlib import Path
+
+from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi.responses import FileResponse
+from fastapi.staticfiles import StaticFiles
+from pydantic import BaseModel
+
+from . import stems
+from .dsp import HOP, NBANDS, N_HARM, band_centers, DB_CEIL, DB_FLOOR
+from .library import Library
+from .live import LiveEngine
+
+ROOT = Path(__file__).resolve().parent.parent
+WEB = ROOT / "web"
+DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
+DATA.mkdir(parents=True, exist_ok=True)
+
+app = FastAPI(title="Music Assistant")
+engine = LiveEngine(DATA)
+library = Library(DATA / "library")
+
+
+class StartReq(BaseModel):
+    device: int | None = None
+
+
+class GateReq(BaseModel):
+    db: float
+
+
+@app.get("/api/status")
+def status():
+    return {
+        "listening": engine.running,
+        "recording": engine.recorder is not None,
+        "sr": engine.sr,
+        "gate": engine.gate_db,
+        "stems_available": stems.available(),
+        "hop": HOP,
+        "bands": NBANDS,
+        "harmonics": N_HARM,
+        "db_range": [DB_FLOOR, DB_CEIL],
+        "data_dir": str(DATA),
+    }
+
+
+@app.get("/api/bands")
+def bands(sr: float = 48000.0):
+    return {"centers": [round(float(f), 2) for f in band_centers(sr)]}
+
+
+@app.get("/api/devices")
+def devices():
+    try:
+        return {"devices": LiveEngine.devices()}
+    except Exception as e:
+        raise HTTPException(500, f"Couldn't list audio devices: {e}")
+
+
+@app.post("/api/listen/start")
+def listen_start(req: StartReq):
+    try:
+        return engine.start(req.device)
+    except Exception as e:
+        raise HTTPException(500, f"Couldn't open the mic: {e}")
+
+
+@app.post("/api/listen/stop")
+def listen_stop():
+    engine.stop()
+    return {"ok": True}
+
+
+@app.post("/api/gate")
+def gate(req: GateReq):
+    engine.set_gate(req.db)
+    return {"gate": engine.gate_db}
+
+
+@app.post("/api/gate/calibrate")
+def calibrate():
+    try:
+        return {"gate": engine.calibrate()}
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/record/start")
+def record_start():
+    try:
+        return {"file": engine.start_recording()}
+    except RuntimeError as e:
+        raise HTTPException(400, str(e))
+
+
+@app.post("/api/record/stop")
+def record_stop():
+    return {"file": engine.stop_recording()}
+
+
+@app.get("/api/sessions")
+def sessions():
+    folder = DATA / "sessions"
+    if not folder.exists():
+        return {"sessions": []}
+    return {"sessions": sorted((p.name for p in folder.glob("*.wav")), reverse=True)}
+
+
+@app.get("/api/library")
+def lib_list():
+    return {"songs": library.list(), "stems_available": stems.available()}
+
+
+@app.post("/api/library")
+async def lib_add(file: UploadFile = File(...), want_stems: bool = Form(True)):
+    return library.add(file.filename or "song", file.file, want_stems)
+
+
+@app.get("/api/library/{sid}")
+def lib_get(sid: str):
+    try:
+        return library.get(sid)
+    except KeyError:
+        raise HTTPException(404, "Not found")
+
+
+@app.delete("/api/library/{sid}")
+def lib_delete(sid: str):
+    try:
+        library.delete(sid)
+    except KeyError:
+        raise HTTPException(404, "Not found")
+    return {"ok": True}
+
+
+@app.get("/api/library/{sid}/{name}")
+def lib_file(sid: str, name: str):
+    try:
+        return FileResponse(library.file_path(sid, name))
+    except KeyError:
+        raise HTTPException(404, "Not found")
+
+
+@app.websocket("/ws/live")
+async def ws_live(ws: WebSocket):
+    await ws.accept()
+    loop = asyncio.get_running_loop()
+    q: asyncio.Queue = asyncio.Queue(maxsize=120)
+
+    def push(msg: bytes):
+        def put():
+            if q.full():
+                q.get_nowait()   # drop the oldest rather than fall behind
+            q.put_nowait(msg)
+        loop.call_soon_threadsafe(put)
+
+    engine.listeners.append(push)
+    try:
+        while True:
+            msg = await q.get()
+            await ws.send_bytes(msg)
+    except (WebSocketDisconnect, RuntimeError):
+        pass
+    finally:
+        if push in engine.listeners:
+            engine.listeners.remove(push)
+
+
+@app.get("/")
+def index():
+    return FileResponse(WEB / "index.html")
+
+
+app.mount("/", StaticFiles(directory=WEB), name="web")
+
+
+def main():
+    import uvicorn
+    ap = argparse.ArgumentParser(description="Music Assistant (local)")
+    ap.add_argument("--port", type=int, default=8765)
+    ap.add_argument("--no-browser", action="store_true")
+    args = ap.parse_args()
+    url = f"http://127.0.0.1:{args.port}/"
+    if not args.no_browser:
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+    print(f"\n  Music Assistant is running at {url}\n  Close this window to stop it.\n")
+    uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
+
+
+if __name__ == "__main__":
+    main()

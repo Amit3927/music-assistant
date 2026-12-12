@@ -1,0 +1,238 @@
+"""Reference songs: import, split into stems, analyse each track offline.
+
+Everything lives under data/library/<id>/ on this machine:
+  original.<ext>   the file you loaded
+  mix.ogg          browser-playable copy
+  stems/*.ogg      separated stems (when Demucs is installed)
+  <track>.spec     log-frequency spectrogram, NBANDS bytes per frame
+  <track>.ot       overtones, 32 bytes per frame
+  <track>.json     pitch, loudness, onsets per frame
+  meta.json        status and track list
+"""
+from __future__ import annotations
+
+import json
+import queue
+import re
+import shutil
+import subprocess
+import threading
+import time
+import traceback
+import uuid
+from pathlib import Path
+
+import numpy as np
+
+from . import stems
+from .dsp import HOP, NBANDS, Analyzer, pack_overtones, suggest_sa
+
+ANALYSIS_SR = 44100
+
+
+def load_audio(path: Path) -> tuple[np.ndarray, int]:
+    """Returns float32 (samples, channels) and the sample rate."""
+    import soundfile as sf
+    try:
+        data, sr = sf.read(str(path), dtype="float32", always_2d=True)
+        return data, int(sr)
+    except Exception as first:
+        ffmpeg = shutil.which("ffmpeg")
+        if not ffmpeg:
+            raise RuntimeError(
+                f"Couldn't read {path.suffix} directly ({first}). Use WAV, MP3, FLAC or OGG, "
+                "or install ffmpeg so other formats (m4a, aac) can be converted.") from first
+        tmp = path.with_suffix(".decoded.wav")
+        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(path), str(tmp)], check=True)
+        data, sr = sf.read(str(tmp), dtype="float32", always_2d=True)
+        tmp.unlink(missing_ok=True)
+        return data, int(sr)
+
+
+def to_mono_44k(audio: np.ndarray, sr: int) -> np.ndarray:
+    from scipy.signal import resample_poly
+    mono = audio.mean(axis=1) if audio.ndim == 2 else audio
+    if sr != ANALYSIS_SR:
+        g = np.gcd(sr, ANALYSIS_SR)
+        mono = resample_poly(mono, ANALYSIS_SR // g, sr // g)
+    return mono.astype(np.float32)
+
+
+def analyse_track(mono: np.ndarray, folder: Path, name: str,
+                  progress=None) -> dict:
+    an = Analyzer(ANALYSIS_SR, gate_db=-60.0)
+    n = len(mono) // HOP
+    spec = np.zeros((n, NBANDS), dtype=np.uint8)
+    ot = np.zeros((n, 32), dtype=np.uint8)
+    f0 = np.zeros(n, dtype=np.float32)
+    conf = np.zeros(n, dtype=np.float32)
+    rms = np.zeros(n, dtype=np.float32)
+    onsets = []
+    for i in range(n):
+        fr = an.process(mono[i * HOP:(i + 1) * HOP])
+        spec[i] = fr["spec"]
+        ot[i] = pack_overtones(fr["ot"])
+        f0[i] = fr["f0"]
+        conf[i] = fr["conf"]
+        rms[i] = fr["rms"]
+        if fr["onset"]:
+            onsets.append([fr["onset"]["t"], fr["onset"]["voice"], fr["onset"]["strength"]])
+        if progress and i % 500 == 0:
+            progress(i / max(1, n))
+    spec.tofile(folder / f"{name}.spec")
+    ot.tofile(folder / f"{name}.ot")
+    w = np.clip((rms + 60) / 40, 0, 1) * conf
+    sa = suggest_sa(f0, w)
+    info = {
+        "frames": n,
+        "f0": [round(float(v), 1) for v in f0],
+        "conf": [round(float(v), 2) for v in conf],
+        "rms": [round(float(v), 1) for v in rms],
+        "onsets": onsets,
+        "sa": sa,
+    }
+    (folder / f"{name}.json").write_text(json.dumps(info, separators=(",", ":")))
+    return {"frames": n, "sa": sa}
+
+
+class Library:
+    def __init__(self, root: Path):
+        self.root = root
+        root.mkdir(parents=True, exist_ok=True)
+        self.jobs: queue.Queue = queue.Queue()
+        self.lock = threading.Lock()
+        threading.Thread(target=self._worker, daemon=True).start()
+        # anything left half-done from a previous run gets picked up again
+        for meta in self.list():
+            if meta.get("state") not in ("ready", "error"):
+                self.jobs.put(meta["id"])
+
+    # ---- metadata ----
+    def _meta_path(self, sid: str) -> Path:
+        if not re.fullmatch(r"[0-9a-f]{12}", sid):
+            raise KeyError(sid)
+        return self.root / sid / "meta.json"
+
+    def get(self, sid: str) -> dict:
+        p = self._meta_path(sid)
+        if not p.exists():
+            raise KeyError(sid)
+        return json.loads(p.read_text())
+
+    def _save(self, meta: dict):
+        with self.lock:
+            p = self._meta_path(meta["id"])
+            tmp = p.with_suffix(".tmp")
+            tmp.write_text(json.dumps(meta, indent=1))
+            tmp.replace(p)
+
+    def _update(self, sid: str, **kw):
+        meta = self.get(sid)
+        meta.update(kw)
+        self._save(meta)
+
+    def list(self) -> list[dict]:
+        out = []
+        for d in sorted(self.root.iterdir(), reverse=True):
+            m = d / "meta.json"
+            if m.exists():
+                try:
+                    out.append(json.loads(m.read_text()))
+                except json.JSONDecodeError:
+                    pass
+        out.sort(key=lambda m: m.get("created", 0), reverse=True)
+        return out
+
+    def file_path(self, sid: str, name: str) -> Path:
+        self._meta_path(sid)
+        if not re.fullmatch(r"[A-Za-z0-9_\-]+\.(ogg|spec|ot|json)", name):
+            raise KeyError(name)
+        folder = self.root / sid
+        for p in (folder / name, folder / "stems" / name):
+            if p.exists():
+                return p
+        raise KeyError(name)
+
+    def delete(self, sid: str):
+        self._meta_path(sid)
+        shutil.rmtree(self.root / sid, ignore_errors=True)
+
+    # ---- import ----
+    def add(self, filename: str, fileobj, want_stems: bool = True) -> dict:
+        sid = uuid.uuid4().hex[:12]
+        folder = self.root / sid
+        folder.mkdir(parents=True)
+        suffix = Path(filename).suffix.lower() or ".audio"
+        if not re.fullmatch(r"\.[a-z0-9]{1,5}", suffix):
+            suffix = ".audio"
+        with open(folder / f"original{suffix}", "wb") as f:
+            shutil.copyfileobj(fileobj, f)
+        meta = {
+            "id": sid,
+            "title": Path(filename).stem[:120],
+            "original": f"original{suffix}",
+            "created": time.time(),
+            "state": "queued",
+            "progress": 0.0,
+            "message": "Waiting",
+            "want_stems": bool(want_stems and stems.available()),
+            "tracks": [],
+        }
+        self._save(meta)
+        self.jobs.put(sid)
+        return meta
+
+    # ---- processing ----
+    def _worker(self):
+        while True:
+            sid = self.jobs.get()
+            try:
+                self._process(sid)
+            except Exception as e:
+                traceback.print_exc()
+                try:
+                    self._update(sid, state="error", message=str(e)[:400])
+                except Exception:
+                    pass
+
+    def _process(self, sid: str):
+        meta = self.get(sid)
+        folder = self.root / sid
+        self._update(sid, state="loading", message="Reading the file", progress=0.0)
+        audio, sr = load_audio(folder / meta["original"])
+        duration = len(audio) / sr
+        import soundfile as sf
+        mix = audio[:, :2]
+        peak = float(np.abs(mix).max()) or 1.0
+        sf.write(str(folder / "mix.ogg"), mix / max(1.0, peak), sr, format="OGG", subtype="VORBIS")
+        self._update(sid, duration=round(duration, 2), sr=sr)
+
+        tracks = ["mix"]
+        if meta.get("want_stems"):
+            t0 = time.time()
+            self._update(sid, state="separating", message="Splitting into stems (CPU, a few minutes)")
+
+            def prog(p):
+                el = time.time() - t0
+                eta = el / p - el if p > 0.02 else None
+                msg = "Splitting into stems" + (f", about {int(eta // 60)}m {int(eta % 60)}s left" if eta else "")
+                self._update(sid, progress=round(p, 3), message=msg)
+
+            paths = stems.separate(audio, sr, folder / "stems", progress=prog)
+            tracks += list(paths.keys())
+
+        self._update(sid, state="analysing", progress=0.0)
+        results = {}
+        for i, name in enumerate(tracks):
+            if name == "mix":
+                mono = to_mono_44k(audio, sr)
+            else:
+                data, ssr = sf.read(str(folder / "stems" / f"{name}.ogg"), dtype="float32", always_2d=True)
+                mono = to_mono_44k(data, ssr)
+            self._update(sid, message=f"Analysing {name} ({i + 1}/{len(tracks)})")
+            results[name] = analyse_track(
+                mono, folder, name,
+                progress=lambda p, i=i: self._update(sid, progress=round((i + p) / len(tracks), 3)))
+        self._update(sid, state="ready", progress=1.0, message="Ready", tracks=tracks,
+                     analysis={"sr": ANALYSIS_SR, "hop": HOP, "bands": NBANDS},
+                     sa={k: v["sa"]["pc"] for k, v in results.items()})

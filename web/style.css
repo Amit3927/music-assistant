@@ -1,0 +1,90 @@
+:root {
+  --bg: #05050b; --panel: #0b0b14; --line: #1c1c2c; --text: #dcdcea; --muted: #7d7d96;
+  --teal: #47d1c3; --orange: #ff9a52; --red: #ff4d63; --blue: #6fb6ff;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); font: 13px/1.4 system-ui, "Segoe UI", sans-serif; }
+.muted { color: var(--muted); }
+.small { font-size: 11px; }
+.hidden { display: none !important; }
+
+header { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; padding: 8px 12px; border-bottom: 1px solid var(--line); }
+header .brand { font-weight: 600; letter-spacing: .04em; color: #fff; }
+header .group { display: flex; gap: 8px; align-items: center; }
+header .right { margin-left: auto; }
+label { display: inline-flex; gap: 6px; align-items: center; }
+select, input[type=range] { accent-color: var(--teal); }
+select { background: #111120; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 3px 6px; max-width: 200px; }
+input[type=range] { width: 90px; }
+
+.btn { background: #141426; color: var(--text); border: 1px solid #26263c; border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; }
+.btn:hover { border-color: #3a3a5a; }
+.btn:disabled { opacity: .4; cursor: default; }
+.btn.small { padding: 2px 7px; font-size: 11px; }
+.btn.primary { background: #123c38; border-color: #1f6b63; }
+.btn.primary.on { background: #3c1620; border-color: #7a2a3a; }
+.btn.on { background: #1f3e3a; border-color: var(--teal); }
+.btn.rec { display: inline-flex; align-items: center; gap: 6px; min-width: 34px; }
+.btn.rec .dot { width: 10px; height: 10px; border-radius: 50%; background: #553; }
+.btn.rec.on .dot { background: var(--red); box-shadow: 0 0 8px var(--red); }
+.seg { display: inline-flex; border: 1px solid #26263c; border-radius: 6px; overflow: hidden; }
+.seg button { background: #111120; color: var(--muted); border: 0; padding: 3px 8px; cursor: pointer; font: inherit; font-size: 12px; }
+.seg button.on { background: #1f3e3a; color: #fff; }
+
+main {
+  display: grid; gap: 8px; padding: 8px; height: calc(100% - 52px);
+  grid-template-columns: 1.6fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr 1.25fr;
+  grid-template-areas:
+    "spec  spec   now"
+    "trail mandala overtones"
+    "rhythm rhythm guide";
+}
+.panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
+.panel canvas, #rhythm3d { flex: 1; width: 100%; min-height: 0; display: block; }
+.panel-head { display: flex; gap: 10px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; overflow: hidden; }
+.panel-head > span:first-child { font-weight: 600; color: #fff; }
+.spec { grid-area: spec; } .now { grid-area: now; } .trail { grid-area: trail; } .mandala { grid-area: mandala; }
+.overtones { grid-area: overtones; } .rhythm { grid-area: rhythm; } .guide { grid-area: guide; }
+.readout { margin-left: auto; font-variant-numeric: tabular-nums; }
+
+.now-body { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 10px; }
+.now-swara { font-size: 64px; font-weight: 300; line-height: 1; }
+.now-swara.in { color: var(--teal); } .now-swara.out { color: var(--red); }
+.now-detail { text-align: center; min-height: 18px; }
+.needle-track { position: relative; width: 80%; height: 22px; border-radius: 11px; background: linear-gradient(90deg, #3a1c22, #1a2a2a 35%, #1f3e3a 50%, #1a2a2a 65%, #3a1c22); }
+.needle-mid { position: absolute; left: 50%; top: 0; bottom: 0; width: 1px; background: #fff6; }
+.needle { position: absolute; top: -3px; width: 4px; height: 28px; margin-left: -2px; border-radius: 2px; background: var(--teal); opacity: .2; transition: left .06s linear; }
+.needle-l, .needle-r { position: absolute; top: 26px; font-size: 10px; color: var(--muted); }
+.needle-l { left: 0; } .needle-r { right: 0; }
+
+.legend { padding: 4px 8px; font-size: 12px; border-top: 1px solid var(--line); min-height: 24px; }
+.legend b { color: #fff; font-weight: 500; }
+.guide-feed { padding: 8px 10px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; }
+.guide-line { font-size: 14px; line-height: 1.45; animation: fadein .8s; }
+.guide-line:not(:first-child) { opacity: .6; font-size: 13px; }
+@keyframes fadein { from { opacity: 0; transform: translateY(-4px); } }
+
+.drawer { position: fixed; top: 52px; right: 8px; width: 420px; max-height: calc(100% - 64px); overflow-y: auto; background: #0d0d18; border: 1px solid #2a2a44; border-radius: 10px; box-shadow: 0 10px 40px #000a; z-index: 10; padding-bottom: 8px; }
+.drawer p { padding: 0 10px; }
+.song-add { display: flex; gap: 10px; align-items: center; padding: 10px; flex-wrap: wrap; }
+.song-list { display: flex; flex-direction: column; }
+.song-row { display: grid; grid-template-columns: 1fr auto auto auto; gap: 6px; align-items: center; padding: 5px 10px; border-top: 1px solid var(--line); }
+.song-row.active { background: #13132a; }
+.song-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.song-state { font-size: 11px; color: var(--muted); }
+.song-state.ready { color: var(--teal); } .song-state.error { color: var(--red); }
+.song-msg { grid-column: 1 / -1; font-size: 11px; }
+.player { padding: 10px; border-top: 1px solid #2a2a44; display: flex; flex-direction: column; gap: 8px; }
+.player-title { font-weight: 600; color: #fff; }
+.player-row { display: flex; gap: 8px; align-items: center; }
+.player-row .seek { flex: 1; width: auto; }
+.mixer { display: flex; flex-direction: column; gap: 4px; }
+.mix-row { display: grid; grid-template-columns: 70px auto auto 1fr; gap: 6px; align-items: center; }
+.mix-row input { width: 100%; }
+.status { position: fixed; bottom: 4px; left: 12px; font-size: 11px; pointer-events: none; }
+
+@media (max-width: 1100px) {
+  main { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(5, minmax(220px, 1fr)); height: auto;
+    grid-template-areas: "spec spec" "now trail" "mandala overtones" "rhythm rhythm" "guide guide"; }
+}

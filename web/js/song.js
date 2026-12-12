@@ -1,0 +1,296 @@
+// Reference songs: load, split into stems on this laptop, play with a
+// mixer, and feed the same views from the analysis as the song plays.
+import { emit } from './bus.js';
+import { WESTERN } from './music.js';
+
+const $ = (sel, el = document) => el.querySelector(sel);
+
+export class SongPanel {
+  constructor(root, hooks) {
+    this.root = root;
+    this.hooks = hooks;            // { onActive(bool), onSuggestSa(pc, from) }
+    this.ctx = null;
+    this.song = null;
+    this.tracks = {};              // name -> { buffer, gain, mute, solo, vol, data }
+    this.follow = 'mix';
+    this.playing = false;
+    this.offset = 0;
+    this.startAt = 0;
+    this.sources = [];
+    this.loopA = null; this.loopB = null;
+    this.lastIdx = -1;
+    this.render();
+    this.refresh();
+    setInterval(() => this.refreshIfBusy(), 1500);
+    const loop = () => { this.tick(); requestAnimationFrame(loop); };
+    requestAnimationFrame(loop);
+  }
+
+  render() {
+    this.root.innerHTML = `
+      <div class="song-add">
+        <label class="btn">Load a song…<input type="file" accept="audio/*,.mp3,.wav,.flac,.ogg,.m4a" hidden></label>
+        <label class="chk"><input type="checkbox" class="want-stems" checked> split into stems</label>
+        <span class="stem-note muted"></span>
+      </div>
+      <div class="song-list"></div>
+      <div class="player hidden">
+        <div class="player-title"></div>
+        <div class="player-row">
+          <button class="btn play">▶</button>
+          <input type="range" class="seek" min="0" max="1000" value="0">
+          <span class="time muted">0:00</span>
+        </div>
+        <div class="player-row">
+          <button class="btn small set-a">A</button><button class="btn small set-b">B</button><button class="btn small clear-ab">loop off</button>
+          <span class="muted loop-info"></span>
+        </div>
+        <div class="player-row">views follow <select class="follow"></select> <span class="sa-hint muted"></span></div>
+        <div class="mixer"></div>
+      </div>`;
+    $('input[type=file]', this.root).addEventListener('change', e => this.upload(e.target.files[0]));
+    $('.play', this.root).addEventListener('click', () => (this.playing ? this.pause() : this.play()));
+    $('.seek', this.root).addEventListener('input', e => this.seek(e.target.value / 1000 * this.duration()));
+    $('.set-a', this.root).addEventListener('click', () => { this.loopA = this.position(); this.showLoop(); });
+    $('.set-b', this.root).addEventListener('click', () => { this.loopB = this.position(); this.showLoop(); });
+    $('.clear-ab', this.root).addEventListener('click', () => { this.loopA = this.loopB = null; this.showLoop(); });
+    $('.follow', this.root).addEventListener('change', e => { this.follow = e.target.value; this.lastIdx = -1; this.showSa(); });
+  }
+
+  async refresh() {
+    const r = await fetch('/api/library');
+    const j = await r.json();
+    this.list = j.songs;
+    const note = $('.stem-note', this.root);
+    const chk = $('.want-stems', this.root);
+    if (!j.stems_available) {
+      chk.checked = false; chk.disabled = true;
+      note.textContent = 'Stems need the optional Demucs install (see README). Songs still load as a full mix.';
+    }
+    const el = $('.song-list', this.root);
+    el.innerHTML = '';
+    for (const s of this.list) {
+      const row = document.createElement('div');
+      row.className = 'song-row' + (this.song && this.song.id === s.id ? ' active' : '');
+      const busy = s.state !== 'ready' && s.state !== 'error';
+      row.innerHTML = `<span class="song-name"></span>
+        <span class="song-state ${s.state}">${s.state === 'ready' ? (s.tracks.length > 1 ? s.tracks.length - 1 + ' stems' : 'mix') : s.state === 'error' ? 'error' : Math.round((s.progress || 0) * 100) + '%'}</span>
+        <button class="btn small open" ${s.state !== 'ready' ? 'disabled' : ''}>open</button>
+        <button class="btn small del" title="delete from this laptop">✕</button>
+        ${busy || s.state === 'error' ? `<div class="song-msg muted"></div>` : ''}`;
+      $('.song-name', row).textContent = s.title;
+      if ($('.song-msg', row)) $('.song-msg', row).textContent = s.message || '';
+      $('.open', row).addEventListener('click', () => this.open(s.id));
+      $('.del', row).addEventListener('click', async () => {
+        if (!confirm(`Delete "${s.title}" and its stems from this laptop?`)) return;
+        if (this.song && this.song.id === s.id) this.close();
+        await fetch(`/api/library/${s.id}`, { method: 'DELETE' });
+        this.refresh();
+      });
+      el.appendChild(row);
+    }
+  }
+
+  refreshIfBusy() {
+    if (this.list && this.list.some(s => s.state !== 'ready' && s.state !== 'error')) this.refresh();
+  }
+
+  async upload(file) {
+    if (!file) return;
+    const fd = new FormData();
+    fd.append('file', file);
+    fd.append('want_stems', $('.want-stems', this.root).checked ? 'true' : 'false');
+    await fetch('/api/library', { method: 'POST', body: fd });
+    $('input[type=file]', this.root).value = '';
+    this.refresh();
+  }
+
+  async open(id) {
+    this.close();
+    const meta = await (await fetch(`/api/library/${id}`)).json();
+    this.song = meta;
+    this.ctx = this.ctx || new AudioContext();
+    $('.player', this.root).classList.remove('hidden');
+    $('.player-title', this.root).textContent = `${meta.title} · loading…`;
+    const names = meta.tracks;
+    const stems = names.filter(n => n !== 'mix');
+    for (const name of names) {
+      const [audio, spec, ot, js] = await Promise.all([
+        fetch(`/api/library/${id}/${name}.ogg`).then(r => r.arrayBuffer()),
+        fetch(`/api/library/${id}/${name}.spec`).then(r => r.arrayBuffer()),
+        fetch(`/api/library/${id}/${name}.ot`).then(r => r.arrayBuffer()),
+        fetch(`/api/library/${id}/${name}.json`).then(r => r.json()),
+      ]);
+      const buffer = await this.ctx.decodeAudioData(audio);
+      const onsetAt = new Map();
+      const fps = meta.analysis.sr / meta.analysis.hop;
+      for (const [t, v, s] of js.onsets) onsetAt.set(Math.round(t * fps), { t, voice: v, strength: s });
+      const gain = this.ctx.createGain();
+      gain.connect(this.ctx.destination);
+      this.tracks[name] = {
+        buffer, gain, vol: 1, solo: false,
+        mute: stems.length ? name === 'mix' : false,
+        data: { spec: new Uint8Array(spec), ot: new Uint8Array(ot), js, onsetAt },
+      };
+    }
+    this.follow = 'mix';
+    this.renderMixer();
+    $('.player-title', this.root).textContent = meta.title;
+    this.offset = 0; this.loopA = this.loopB = null; this.showLoop();
+    this.showSa();
+    this.hooks.onActive(true);
+    this.refresh();
+  }
+
+  close() {
+    this.pause();
+    for (const t of Object.values(this.tracks)) t.gain.disconnect();
+    this.tracks = {};
+    this.song = null;
+    $('.player', this.root).classList.add('hidden');
+    this.hooks.onActive(false);
+  }
+
+  showSa() {
+    const hint = $('.sa-hint', this.root);
+    const pc = this.song?.sa?.[this.follow];
+    hint.innerHTML = '';
+    if (pc == null) return;
+    hint.append(`Sa sounds like ${WESTERN[pc]} here `);
+    const b = document.createElement('button');
+    b.className = 'btn small'; b.textContent = 'use it';
+    b.onclick = () => this.hooks.onSuggestSa(pc);
+    hint.append(b);
+  }
+
+  renderMixer() {
+    const mix = $('.mixer', this.root);
+    mix.innerHTML = '';
+    const follow = $('.follow', this.root);
+    follow.innerHTML = '';
+    for (const [name, t] of Object.entries(this.tracks)) {
+      const row = document.createElement('div');
+      row.className = 'mix-row';
+      row.innerHTML = `<span class="mix-name">${name}</span>
+        <button class="btn small m">mute</button><button class="btn small s">solo</button>
+        <input type="range" min="0" max="150" value="100" class="vol">`;
+      const upd = () => {
+        $('.m', row).classList.toggle('on', t.mute);
+        $('.s', row).classList.toggle('on', t.solo);
+        this.applyGains();
+      };
+      $('.m', row).onclick = () => { t.mute = !t.mute; upd(); };
+      $('.s', row).onclick = () => { t.solo = !t.solo; upd(); };
+      $('.vol', row).oninput = e => { t.vol = e.target.value / 100; this.applyGains(); };
+      upd();
+      mix.appendChild(row);
+      const opt = document.createElement('option');
+      opt.value = name; opt.textContent = name;
+      follow.appendChild(opt);
+    }
+    follow.value = this.follow;
+  }
+
+  applyGains() {
+    const anySolo = Object.values(this.tracks).some(t => t.solo);
+    for (const t of Object.values(this.tracks)) {
+      const on = anySolo ? t.solo : !t.mute;
+      t.gain.gain.value = on ? t.vol : 0;
+    }
+  }
+
+  duration() {
+    const t = Object.values(this.tracks)[0];
+    return t ? t.buffer.duration : 0;
+  }
+
+  position() {
+    if (!this.playing) return this.offset;
+    return this.offset + (this.ctx.currentTime - this.startAt);
+  }
+
+  play() {
+    if (!this.song || this.playing) return;
+    this.ctx.resume();
+    this.startAt = this.ctx.currentTime + 0.05;
+    this.sources = [];
+    for (const t of Object.values(this.tracks)) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = t.buffer;
+      src.connect(t.gain);
+      src.start(this.startAt, Math.min(this.offset, t.buffer.duration - 0.01));
+      this.sources.push(src);
+    }
+    this.playing = true;
+    this.lastIdx = -1;
+    $('.play', this.root).textContent = '❚❚';
+  }
+
+  pause() {
+    if (!this.playing) return;
+    this.offset = this.position();
+    for (const s of this.sources) { try { s.stop(); } catch { } }
+    this.sources = [];
+    this.playing = false;
+    $('.play', this.root).textContent = '▶';
+  }
+
+  seek(t) {
+    const was = this.playing;
+    this.pause();
+    this.offset = Math.max(0, Math.min(t, this.duration() - 0.05));
+    this.lastIdx = -1;
+    if (was) this.play();
+  }
+
+  showLoop() {
+    const f = x => (x == null ? '–' : fmt(x));
+    $('.loop-info', this.root).textContent = this.loopA != null || this.loopB != null ? `loop ${f(this.loopA)} → ${f(this.loopB)}` : '';
+  }
+
+  tick() {
+    if (!this.song || !this.playing) return;
+    let pos = this.position();
+    if (this.loopA != null && this.loopB != null && this.loopB > this.loopA && pos >= this.loopB) { this.seek(this.loopA); return; }
+    if (pos >= this.duration()) { this.pause(); this.offset = 0; return; }
+    $('.seek', this.root).value = Math.round(pos / this.duration() * 1000);
+    $('.time', this.root).textContent = `${fmt(pos)} / ${fmt(this.duration())}`;
+
+    const tr = this.tracks[this.follow];
+    if (!tr || pos < 0) return;
+    const { sr, hop, bands } = this.song.analysis;
+    const fps = sr / hop;
+    const idx = Math.floor(pos * fps);
+    let from = this.lastIdx < 0 || idx - this.lastIdx > 12 ? idx : this.lastIdx + 1;
+    for (let i = from; i <= idx; i++) this.emitFrame(tr.data, i, bands, fps);
+    this.lastIdx = idx;
+  }
+
+  emitFrame(d, i, bands, fps) {
+    const { js } = d;
+    if (i < 0 || i >= js.frames) return;
+    const ot = [];
+    for (let k = 0; k < 16; k++) {
+      const a = d.ot[i * 32 + k];
+      if (a > 0) {
+        let c = d.ot[i * 32 + 16 + k]; if (c > 127) c -= 256;
+        ot.push([k + 1, -100 + a / 255 * 100, c]);
+      }
+    }
+    emit({
+      src: 'song',
+      t: i / fps,
+      rms: js.rms[i],
+      f0: js.f0[i],
+      conf: js.conf[i],
+      spec: d.spec.subarray(i * bands, (i + 1) * bands),
+      ot,
+      onset: d.onsetAt.get(i) || null,
+    });
+  }
+}
+
+function fmt(s) {
+  const m = Math.floor(s / 60);
+  return `${m}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+}
