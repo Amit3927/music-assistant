@@ -112,7 +112,7 @@ async function init() {
     const blocks = st2 ? st2.blocks_in : null;
     const engineAlive = blocks != null && lastBlocks != null && blocks > lastBlocks;
     lastBlocks = blocks;
-    $('status').textContent = `listening · ${fps} frames/s reaching the page · engine ${engineAlive ? 'hearing audio' : 'no audio blocks'}${st2 && st2.errors ? ` · engine errors: ${st2.errors}` : ''}`;
+    $('status').textContent = `listening · ${fps} frames/s reaching the page · engine ${engineAlive ? 'hearing audio' : 'no audio blocks'}${st2 && st2.channels > 1 ? ` · ${st2.channels} mic channels` : ''}${st2 && st2.health && st2.health !== 'ok' ? ` · ${st2.health}` : ''}${st2 && st2.errors ? ` · engine errors: ${st2.errors}` : ''}`;
     if (fps === 0 && engineAlive && performance.now() - startedAt > 3000) {
       stalls++;
       reconnectLive();

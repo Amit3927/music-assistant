@@ -51,9 +51,32 @@ class Watch:
                     self.on = False
 
 
+class CallbackReader:
+    """Callback stream with a blocking-style read(), the way the app reads the mic."""
+    def __init__(self, sd, device, sr):
+        import queue
+        info = sd.query_devices(device, "input")
+        self.ch = int(max(1, min(info["max_input_channels"], 4)))
+        self.q = queue.Queue()
+        self.stream = sd.InputStream(device=device, channels=self.ch, samplerate=sr, blocksize=HOP,
+                                     dtype="float32", callback=lambda d, f, t, st: self.q.put(d.copy()))
+    def start(self):
+        self.stream.start()
+    def read(self, n):
+        import queue
+        try:
+            return self.q.get(timeout=10), False
+        except queue.Empty:
+            return np.zeros((n, self.ch), np.float32), False
+    def stop(self):
+        self.stream.stop()
+    def close(self):
+        self.stream.close()
+
+
 def stage_mic(sd, device, sr):
     print(f"\n1. MIC: reading the microphone directly ({SECONDS} s). Strum now.", flush=True)
-    stream = sd.InputStream(device=device, channels=1, samplerate=sr, blocksize=HOP, dtype="float32")
+    stream = CallbackReader(sd, device, sr)
     stream.start()
     t0 = time.time(); last = t0; per = 0; sec = 0; total = 0; worst = 0.0; overflows = 0; levels = []
     w = Watch("mic")
@@ -69,7 +92,7 @@ def stage_mic(sd, device, sr):
             worst = max(worst, gap); last = now
             overflows += bool(overflowed)
             per += 1; total += 1
-            levels.append(float(np.sqrt(np.mean(data ** 2)) + 1e-12))
+            levels.append(float(np.sqrt(np.mean(data[:, :2] ** 2)) + 1e-12))
             allpeak = max(allpeak, levels[-1])
             if now - t0 >= sec + STEP:
                 sec += STEP
@@ -88,14 +111,14 @@ def stage_engine(sd, device, sr):
     from .dsp import Analyzer
     print(f"\n2. ENGINE: microphone + analysis ({SECONDS} s).", flush=True)
     an = Analyzer(sr)
-    stream = sd.InputStream(device=device, channels=1, samplerate=sr, blocksize=HOP, dtype="float32")
+    stream = CallbackReader(sd, device, sr)
     stream.start()
     t0 = time.time(); per = 0; sec = 0; total = 0; times = []; pitched = 0
     try:
         while time.time() - t0 < SECONDS:
             data, _ = stream.read(HOP)
             a = time.perf_counter()
-            fr = an.process(data[:, 0])
+            fr = an.process(data[:, :2].mean(axis=1))
             times.append((time.perf_counter() - a) * 1000)
             pitched += fr["f0"] > 0
             per += 1; total += 1
@@ -175,6 +198,9 @@ def matrix(sd):
         ch = int(min(d["max_input_channels"], 4))
         sr = float(d["default_samplerate"])
         for way in ("callback", "blocking"):
+            if way == "blocking" and "DirectSound" in api:
+                print(f"  {i:3d} {api[:22]:22s} {way:8s}    skipped: DirectSound blocking reads are known broken here", flush=True)
+                continue
             peaks = np.zeros(ch); n = 0; err = None
             try:
                 if way == "callback":

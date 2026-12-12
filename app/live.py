@@ -71,7 +71,12 @@ class Recorder:
 class LiveEngine:
     def __init__(self, data_dir: Path):
         self.data_dir = data_dir
-        self.capture = None
+        self.stream = None
+        self.channels = 1
+        self.health = ""
+        self.restarts = 0
+        self.device_info = None
+        self._chan_peak = None
         self.sr = 48000.0
         self.analyzer: Analyzer | None = None
         self.blocks: queue.Queue = queue.Queue(maxsize=400)
@@ -108,80 +113,116 @@ class LiveEngine:
         return out
 
     # ---- start / stop ----
+    # How the mic is read, learned from a Windows laptop with an Intel mic array:
+    # - callback streams work on MME, DirectSound and WASAPI;
+    # - DirectSound *blocking* reads return endless empty blocks or hang, so
+    #   blocking reads are never used;
+    # - the array has 4 channels and only the first two carry sound, so the
+    #   engine opens every channel and mixes only the ones that have signal.
     def start(self, device=None):
-        """Open the mic on a capture thread of its own that owns the stream for
-        its whole life and reads it in blocking mode. On Windows this is more
-        dependable than a callback stream opened from a web request thread."""
         import sounddevice as sd
         self.stop()
         info = sd.query_devices(device, "input")
         self.device = device
+        self.device_info = info
         self.blocks_in = 0
-        rates = list(dict.fromkeys([float(info["default_samplerate"] or 48000.0), 48000.0, 44100.0]))
-        opened = threading.Event()
-        result: dict = {}
-        self.running = True
-        self.capture = threading.Thread(target=self._capture, args=(sd, device, rates, opened, result), daemon=True)
-        self.capture.start()
-        if not opened.wait(8.0) or "error" in result:
-            self.running = False
-            raise RuntimeError(f"{info['name']} would not open. {result.get('error', 'It did not respond.')}")
-        self.sr = result["sr"]
+        self._chan_peak = None
+        opened = self._open(sd, device, info)
         self.analyzer = Analyzer(self.sr, self.gate_db)
+        self.running = True
         self.worker = threading.Thread(target=self._run, daemon=True)
         self.worker.start()
-        print(f"  Listening on {info['name']} at {int(self.sr)} Hz", flush=True)
-        return {"sr": self.sr, "device": info["name"]}
+        self.health = "ok"
+        self.watchdog = threading.Thread(target=self._watch, args=(sd,), daemon=True)
+        self.watchdog.start()
+        print(f"  Listening on {info['name']} at {int(self.sr)} Hz, {self.channels} channel(s)", flush=True)
+        return opened
 
-    def _capture(self, sd, device, rates, opened, result):
+    def _open(self, sd, device, info):
         errors = []
-        stream = None
-        # some Windows drivers refuse their own "default" rate; try the usual ones too
-        for rate in rates:
+        chans = int(max(1, min(info["max_input_channels"], 4)))
+        for ch in dict.fromkeys([chans, 2 if chans >= 2 else 1, 1]):
+            # some Windows drivers refuse their own "default" rate; try the usual ones too
+            for rate in dict.fromkeys([float(info["default_samplerate"] or 48000.0), 48000.0, 44100.0]):
+                try:
+                    stream = sd.InputStream(device=device, channels=ch, samplerate=rate, blocksize=HOP,
+                                            dtype="float32", callback=self._callback)
+                    stream.start()
+                except Exception as e:
+                    errors.append(f"{ch} ch {int(rate)} Hz: {e}")
+                    continue
+                self.stream, self.sr, self.channels = stream, rate, ch
+                self._chan_peak = np.zeros(ch)
+                return {"sr": rate, "device": info["name"], "channels": ch}
+        raise RuntimeError(f"{info['name']} would not open. " + "; ".join(errors[:3]))
+
+    def _close_stream(self):
+        st, self.stream = self.stream, None
+        if st is not None:
             try:
-                stream = sd.InputStream(device=device, channels=1, samplerate=rate, blocksize=HOP, dtype="float32")
-                stream.start()
-                result["sr"] = rate
-                break
-            except Exception as e:
-                errors.append(f"{int(rate)} Hz: {e}")
-                stream = None
-        if stream is None:
-            result["error"] = "; ".join(errors)
-            opened.set()
-            return
-        opened.set()
-        try:
-            while self.running:
-                data, _overflowed = stream.read(HOP)
-                self._callback(data, HOP, None, None)
-        except Exception:
-            self._report()
-            print("  The mic stopped delivering audio. Press Stop and Start listening again.", flush=True)
-        finally:
-            try:
-                stream.stop()
-                stream.close()
+                st.stop()
+                st.close()
             except Exception:
                 pass
 
+    def _watch(self, sd):
+        """Once a second: is the mic still delivering about the right number of
+        blocks? If it goes quiet or floods with empty blocks, reopen it."""
+        last = self.blocks_in
+        bad = 0
+        while self.running:
+            time.sleep(1.0)
+            if not self.running:
+                break
+            n, last = self.blocks_in - last, self.blocks_in
+            expected = self.sr / HOP
+            if n < expected * 0.5 or n > expected * 1.6:
+                bad += 1
+            else:
+                bad = 0
+                self.health = "ok"
+            if bad >= 2:
+                self.health = f"mic delivered {n} blocks/s (expected {expected:.0f}); reopening it"
+                print(f"  {self.health}", flush=True)
+                self.restarts += 1
+                self._close_stream()
+                try:
+                    self._open(sd, self.device, self.device_info)
+                except Exception as e:
+                    self.health = f"couldn't reopen the mic: {e}"
+                    print(f"  {self.health}", flush=True)
+                bad = 0
+                last = self.blocks_in
+
     def stop(self):
         self.running = False
-        cap = getattr(self, "capture", None)
-        if cap is not None:
-            cap.join(timeout=2)
-            self.capture = None
+        self._close_stream()
         self.stop_recording()
-        if self.worker is not None:
-            self.worker.join(timeout=1)
-            self.worker = None
+        for name in ("worker", "watchdog"):
+            th = getattr(self, name, None)
+            if th is not None:
+                th.join(timeout=1.5)
+                setattr(self, name, None)
 
     def _callback(self, indata, frames, time_info, status):
         self.blocks_in += 1
         try:
-            self.blocks.put_nowait(indata[:, 0].copy())
+            if indata.ndim == 2 and indata.shape[1] > 1:
+                # mix only the channels that carry sound (track each channel's level)
+                lv = np.sqrt(np.mean(indata ** 2, axis=0))
+                cp = self._chan_peak
+                if cp is None or len(cp) != len(lv):
+                    cp = self._chan_peak = np.zeros(len(lv))
+                np.maximum(cp * 0.999, lv, out=cp)
+                live = cp >= cp.max() * 0.1   # within 20 dB of the loudest channel
+                block = indata[:, live].mean(axis=1)
+            else:
+                block = indata[:, 0]
+            self.blocks.put_nowait(block.astype(np.float32, copy=True))
         except queue.Full:
             self.dropped += 1
+        except Exception:
+            self._report()
 
     def _run(self):
         pending = np.zeros(0, dtype=np.float32)
