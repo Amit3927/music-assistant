@@ -1,6 +1,6 @@
 // Reference songs: load, split into stems on this laptop, play with a
 // mixer, and feed the same views from the analysis as the song plays.
-import { emit } from './bus.js';
+import { emit, animate } from './bus.js';
 import { WESTERN } from './music.js';
 
 const $ = (sel, el = document) => el.querySelector(sel);
@@ -22,8 +22,7 @@ export class SongPanel {
     this.render();
     this.refresh();
     setInterval(() => this.refreshIfBusy(), 1500);
-    const loop = () => { this.tick(); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
+    animate(() => this.tick());
   }
 
   render() {

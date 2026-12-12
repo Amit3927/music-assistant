@@ -44,6 +44,7 @@ def status():
         "sr": engine.sr,
         "gate": engine.gate_db,
         "blocks_in": engine.blocks_in,
+        "errors": engine.errors,
         "stems_available": stems.available(),
         "hop": HOP,
         "bands": NBANDS,
@@ -185,6 +186,24 @@ def index():
 app.mount("/", StaticFiles(directory=WEB), name="web")
 
 
+def _no_quickedit():
+    """On Windows, clicking inside the console window starts a text selection
+    that pauses the program until you press Enter or Esc. Turn that off for
+    this window so a stray click can't freeze listening."""
+    if os.name != "nt":
+        return
+    try:
+        import ctypes
+        k = ctypes.windll.kernel32
+        h = k.GetStdHandle(-10)  # STD_INPUT_HANDLE
+        mode = ctypes.c_uint32()
+        if k.GetConsoleMode(h, ctypes.byref(mode)):
+            ENABLE_QUICK_EDIT, ENABLE_EXTENDED_FLAGS = 0x40, 0x80
+            k.SetConsoleMode(h, (mode.value & ~ENABLE_QUICK_EDIT) | ENABLE_EXTENDED_FLAGS)
+    except Exception:
+        pass
+
+
 def main():
     import importlib.util
     import uvicorn
@@ -197,6 +216,7 @@ def main():
     ap.add_argument("--no-browser", action="store_true")
     args = ap.parse_args()
     url = f"http://127.0.0.1:{args.port}/"
+    _no_quickedit()
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     print(f"\n  Music Assistant is running at {url}\n  Close this window to stop it.\n")

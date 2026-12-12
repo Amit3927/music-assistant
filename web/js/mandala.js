@@ -1,3 +1,4 @@
+import { animate } from './bus.js';
 // Swara wheel: where you dwell (glow) and how you move between swaras
 // (arcs). Click a swara to move it inside or outside your boundary.
 import { onNoteEvent } from './notes.js';
@@ -18,8 +19,7 @@ export class Mandala {
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
     setInterval(() => this.decay(), 1000);
-    const loop = () => { this.draw(); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
+    animate(() => this.draw());
   }
 
   resize() {

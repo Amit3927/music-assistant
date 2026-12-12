@@ -1,4 +1,4 @@
-import { connectLive, loadBands, subscribe } from './bus.js';
+import { connectLive, reconnectLive, loadBands, subscribe, onError, stats } from './bus.js';
 import { state, RAGAS, TAALS, WESTERN, setRaga, settingsChanged } from './music.js';
 import './notes.js';
 import { Spectrogram } from './spectrogram.js';
@@ -26,6 +26,11 @@ const hideBanner = () => $('banner').classList.add('hidden');
 const saved = JSON.parse(localStorage.getItem('ma-settings') || '{}');
 Object.assign(state, { saPc: saved.saPc ?? 2, saOctave: saved.saOctave ?? 3, names: saved.names ?? 'swara', reference: saved.reference ?? 'pure', tolerance: saved.tolerance ?? 25 });
 const persist = () => localStorage.setItem('ma-settings', JSON.stringify({ saPc: state.saPc, saOctave: state.saOctave, names: state.names, reference: state.reference, tolerance: state.tolerance, raga: state.raga, custom: [...state.allowed], device: $('device').value, chords: $('chords-on').checked }));
+
+onError(msg => {
+  const short = msg.split('\n').slice(0, 3).join(' ← ').replace(/http:\/\/127\.0\.0\.1:\d+\//g, '');
+  banner(`Something broke in the page (the rest keeps running): <code>${short.replace(/</g, '&lt;')}</code><br>Please send me a screenshot of this.`);
+});
 
 async function init() {
   const st = await api('/api/status');
@@ -97,6 +102,24 @@ async function init() {
     if (f.rms > -70) loudSeen = lastFrame;
     $('meter-fill').style.width = Math.max(0, Math.min(100, (f.rms + 80) / 70 * 100)) + '%';
   });
+  // health: frames per second in the status line, and reconnect if frames stop arriving
+  let lastCount = 0, lastBlocks = null, stalls = 0;
+  setInterval(async () => {
+    const fps = Math.round((stats.frames - lastCount) / 2); lastCount = stats.frames;
+    if (!listening) return;
+    let st2 = null;
+    try { st2 = await api('/api/status'); } catch { }
+    const blocks = st2 ? st2.blocks_in : null;
+    const engineAlive = blocks != null && lastBlocks != null && blocks > lastBlocks;
+    lastBlocks = blocks;
+    $('status').textContent = `listening · ${fps} frames/s reaching the page · engine ${engineAlive ? 'hearing audio' : 'no audio blocks'}${st2 && st2.errors ? ` · engine errors: ${st2.errors}` : ''}`;
+    if (fps === 0 && engineAlive && performance.now() - startedAt > 3000) {
+      stalls++;
+      reconnectLive();
+      if (stalls >= 3) banner(`The engine hears audio but frames stopped reaching the page, even after reconnecting. Please send me a screenshot of the PowerShell window.`);
+    } else if (fps > 0) stalls = 0;
+  }, 2000);
+
   setInterval(() => {
     if (!listening) return;
     const now = performance.now();

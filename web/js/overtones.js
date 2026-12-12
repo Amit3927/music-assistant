@@ -1,6 +1,6 @@
 // Overtone ladder: the strength of each harmonic of the note you're holding,
 // which swara it lands on, and how far the string pulls it from k × f0.
-import { subscribe } from './bus.js';
+import { subscribe, animate } from './bus.js';
 import { state, centsFromSa, nearest, label, harmonicInterval } from './music.js';
 
 const N = 16;
@@ -18,8 +18,7 @@ export class Overtones {
     subscribe(f => this.push(f));
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
-    const loop = () => { this.draw(); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
+    animate(() => this.draw());
   }
 
   resize() {

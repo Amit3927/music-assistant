@@ -5,7 +5,7 @@
 // groove orbit outside the tower as separate rings (layers / polyrhythm).
 import * as THREE from '../vendor/three.module.js';
 import { OrbitControls } from '../vendor/OrbitControls.js';
-import { subscribe } from './bus.js';
+import { subscribe, animate } from './bus.js';
 import { TAALS, VOICES } from './music.js';
 import { analysePeriods } from './periodicity.js';
 
@@ -45,8 +45,7 @@ export class RhythmSculpture {
     subscribe(f => this.onFrame(f));
     window.addEventListener('keydown', e => this.onKey(e));
     setInterval(() => this.analyse(), 300);
-    const loop = () => { this.render(); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
+    animate(() => this.render());
   }
 
   // ---------- input ----------

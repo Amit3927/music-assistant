@@ -1,10 +1,10 @@
 // Turns the frame stream into held notes, glides and phrase endings.
-import { subscribe } from './bus.js';
+import { subscribe, reportError } from './bus.js';
 import { centsFromSa, nearest } from './music.js';
 
 const subs = new Set();
 export function onNoteEvent(fn) { subs.add(fn); }
-const emitEv = ev => subs.forEach(fn => fn(ev));
+const emitEv = ev => { for (const fn of subs) { try { fn(ev); } catch (e) { reportError(e); } } };
 
 const MIN_NOTE = 0.09;      // s held on one swara to count as a note
 const PHRASE_GAP = 0.5;     // s of silence that closes a phrase

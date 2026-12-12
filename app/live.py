@@ -17,11 +17,24 @@ import numpy as np
 from .dsp import HOP, Analyzer
 
 
+def _clean(v):
+    # JSON has no NaN or infinity, and the browser rejects a message containing them
+    if isinstance(v, float):
+        return v if np.isfinite(v) else 0.0
+    if isinstance(v, (list, tuple)):
+        return [_clean(x) for x in v]
+    if isinstance(v, dict):
+        return {k: _clean(x) for k, x in v.items()}
+    if isinstance(v, np.generic):
+        return _clean(v.item())
+    return v
+
+
 def encode_frame(frame: dict, source: str = "you") -> bytes:
     """Binary message: 4-byte header length, JSON header, then the spectrum bytes."""
-    head = {k: v for k, v in frame.items() if k != "spec"}
+    head = {k: _clean(v) for k, v in frame.items() if k != "spec"}
     head["src"] = source
-    hb = json.dumps(head, separators=(",", ":")).encode()
+    hb = json.dumps(head, separators=(",", ":"), allow_nan=False).encode()
     return struct.pack("<I", len(hb)) + hb + frame["spec"].tobytes()
 
 
@@ -58,7 +71,7 @@ class Recorder:
 class LiveEngine:
     def __init__(self, data_dir: Path):
         self.data_dir = data_dir
-        self.stream = None
+        self.capture = None
         self.sr = 48000.0
         self.analyzer: Analyzer | None = None
         self.blocks: queue.Queue = queue.Queue(maxsize=400)
@@ -72,6 +85,8 @@ class LiveEngine:
         self._calib: list | None = None
         self.dropped = 0
         self.blocks_in = 0
+        self.errors = 0
+        self._seen_errors: set = set()
 
     # ---- devices ----
     @staticmethod
@@ -94,40 +109,68 @@ class LiveEngine:
 
     # ---- start / stop ----
     def start(self, device=None):
+        """Open the mic on a capture thread of its own that owns the stream for
+        its whole life and reads it in blocking mode. On Windows this is more
+        dependable than a callback stream opened from a web request thread."""
         import sounddevice as sd
         self.stop()
         info = sd.query_devices(device, "input")
         self.device = device
         self.blocks_in = 0
+        rates = list(dict.fromkeys([float(info["default_samplerate"] or 48000.0), 48000.0, 44100.0]))
+        opened = threading.Event()
+        result: dict = {}
+        self.running = True
+        self.capture = threading.Thread(target=self._capture, args=(sd, device, rates, opened, result), daemon=True)
+        self.capture.start()
+        if not opened.wait(8.0) or "error" in result:
+            self.running = False
+            raise RuntimeError(f"{info['name']} would not open. {result.get('error', 'It did not respond.')}")
+        self.sr = result["sr"]
+        self.analyzer = Analyzer(self.sr, self.gate_db)
+        self.worker = threading.Thread(target=self._run, daemon=True)
+        self.worker.start()
+        print(f"  Listening on {info['name']} at {int(self.sr)} Hz", flush=True)
+        return {"sr": self.sr, "device": info["name"]}
+
+    def _capture(self, sd, device, rates, opened, result):
         errors = []
+        stream = None
         # some Windows drivers refuse their own "default" rate; try the usual ones too
-        for rate in dict.fromkeys([float(info["default_samplerate"] or 48000.0), 48000.0, 44100.0]):
+        for rate in rates:
             try:
-                stream = sd.InputStream(device=device, channels=1, samplerate=rate,
-                                        blocksize=HOP, dtype="float32", callback=self._callback)
+                stream = sd.InputStream(device=device, channels=1, samplerate=rate, blocksize=HOP, dtype="float32")
+                stream.start()
+                result["sr"] = rate
+                break
             except Exception as e:
                 errors.append(f"{int(rate)} Hz: {e}")
-                continue
-            self.sr = rate
-            self.analyzer = Analyzer(self.sr, self.gate_db)
-            self.running = True
-            self.worker = threading.Thread(target=self._run, daemon=True)
-            self.worker.start()
-            self.stream = stream
-            self.stream.start()
-            print(f"  Listening on {info['name']} at {int(rate)} Hz")
-            return {"sr": self.sr, "device": info["name"]}
-        raise RuntimeError(f"{info['name']} would not open. " + "; ".join(errors))
+                stream = None
+        if stream is None:
+            result["error"] = "; ".join(errors)
+            opened.set()
+            return
+        opened.set()
+        try:
+            while self.running:
+                data, _overflowed = stream.read(HOP)
+                self._callback(data, HOP, None, None)
+        except Exception:
+            self._report()
+            print("  The mic stopped delivering audio. Press Stop and Start listening again.", flush=True)
+        finally:
+            try:
+                stream.stop()
+                stream.close()
+            except Exception:
+                pass
 
     def stop(self):
         self.running = False
-        if self.stream is not None:
-            try:
-                self.stream.stop()
-                self.stream.close()
-            except Exception:
-                pass
-            self.stream = None
+        cap = getattr(self, "capture", None)
+        if cap is not None:
+            cap.join(timeout=2)
+            self.capture = None
         self.stop_recording()
         if self.worker is not None:
             self.worker.join(timeout=1)
@@ -153,15 +196,32 @@ class LiveEngine:
             pending = np.concatenate([pending, block])
             while len(pending) >= HOP:
                 hop, pending = pending[:HOP], pending[HOP:]
-                frame = self.analyzer.process(hop)
-                if self._calib is not None:
-                    self._calib.append(frame["rms"])
-                with self.rec_lock:
-                    if self.recorder is not None:
-                        self.recorder.note(frame)
-                msg = encode_frame(frame, "you")
+                try:
+                    frame = self.analyzer.process(hop)
+                    if self._calib is not None:
+                        self._calib.append(frame["rms"])
+                    with self.rec_lock:
+                        if self.recorder is not None:
+                            self.recorder.note(frame)
+                    msg = encode_frame(frame, "you")
+                except Exception:
+                    # never let one bad frame stop listening; report each kind of error once
+                    self._report()
+                    continue
                 for fn in list(self.listeners):
-                    fn(msg)
+                    try:
+                        fn(msg)
+                    except Exception:
+                        self._report()
+
+    def _report(self):
+        import traceback
+        self.errors += 1
+        tb = traceback.format_exc()
+        key = tb.strip().splitlines()[-1]
+        if key not in self._seen_errors:
+            self._seen_errors.add(key)
+            print("\n  Engine error (listening continues):\n" + tb, flush=True)
 
     # ---- gate ----
     def set_gate(self, db: float):

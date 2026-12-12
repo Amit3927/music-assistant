@@ -1,6 +1,6 @@
 // Raga map: your pitch as a trail across the swara lanes, with the raga's
 // boundaries. Green lanes are inside the raga, red lanes are outside.
-import { subscribe } from './bus.js';
+import { subscribe, animate } from './bus.js';
 import { cents, state, onSettings, centsFromSa, nearest, label, swaraCents, SWARA_LONG } from './music.js';
 
 const SPAN_MS = 12000;
@@ -17,8 +17,7 @@ export class RagaTrail {
     onSettings(() => {});
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
-    const loop = () => { this.draw(); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
+    animate(() => this.draw());
   }
 
   resize() {

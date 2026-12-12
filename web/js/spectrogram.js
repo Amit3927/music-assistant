@@ -1,5 +1,5 @@
 // Scrolling log-frequency spectrogram with the raga's swaras drawn across it.
-import { subscribe, meta } from './bus.js';
+import { subscribe, meta, animate } from './bus.js';
 import { cents, state, onSettings, saHz, nearest, label, swaraCents } from './music.js';
 
 const FMIN = 40, FMAX = 12000;
@@ -47,8 +47,7 @@ export class Spectrogram {
     canvas.addEventListener('mouseleave', () => { this.mouseY = null; if (this.readout) this.readout.textContent = ''; });
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
-    const loop = () => { this.draw(); requestAnimationFrame(loop); };
-    requestAnimationFrame(loop);
+    animate(() => this.draw());
   }
 
   resize() {
