@@ -14,6 +14,7 @@ import { SongPanel } from './song.js';
 import { initFeedback } from './feedback.js';
 import { Tuner } from './tuner.js';
 import { ChordView } from './chords.js';
+import { PatternView } from './pattern.js';
 
 const $ = id => document.getElementById(id);
 const api = async (path, body) => {
@@ -271,6 +272,9 @@ async function init() {
   ssrc.onclick = e => { const v = e.target.dataset.v; if (!v) return; ssrc.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); shape.setMode(v); };
   $('shape-fit').onclick = () => { shape.fit(); if (shape.flat) { const whole = shape.mode === 'song' && songPanel.song; shape.flat.start = whole ? 0 : null; shape.flat.win = whole ? songPanel.song.duration || 30 : 30; shape.flat.dirty = true; } };
   $('shape-clear').onclick = () => shape.clear();
+
+  // ---- pattern analyser ----
+  new PatternView($('pattern'), songPanel);
 
   // ---- every panel can grow to fill the window ----
   for (const p of document.querySelectorAll('main .panel')) {
