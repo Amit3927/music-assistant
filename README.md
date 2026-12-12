@@ -107,7 +107,7 @@ built-in mic works with an acoustic guitar. Setup uses only PowerShell
 commands, so it works with Smart App Control turned on (you don't need to turn
 it off).
 
-1. **Install Python 3.12** from <https://www.python.org/downloads/windows/>
+1. **Install Python** (3.11 or newer; 3.12 to 3.14 are tested to install) from <https://www.python.org/downloads/windows/>
    (the installer is signed, so Smart App Control allows it). On the first
    screen, tick **"Add python.exe to PATH"**.
 2. **Get the code**, either way:
@@ -124,7 +124,7 @@ it off).
    ```powershell
    cd "$HOME\Documents\music-assistant"
    Get-ChildItem -Recurse | Unblock-File
-   py -3.12 -m venv .venv
+   py -m venv .venv
    .\.venv\Scripts\python.exe -m pip install --upgrade pip
    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
    ```

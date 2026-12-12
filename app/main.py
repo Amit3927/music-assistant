@@ -186,7 +186,12 @@ app.mount("/", StaticFiles(directory=WEB), name="web")
 
 
 def main():
+    import importlib.util
     import uvicorn
+    if importlib.util.find_spec("websockets") is None:
+        print("\n  Missing package: websockets (the live view needs it). Run:\n"
+              "  .\\.venv\\Scripts\\python.exe -m pip install -r requirements.txt\n")
+        raise SystemExit(1)
     ap = argparse.ArgumentParser(description="Music Assistant (local)")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--no-browser", action="store_true")

@@ -4,4 +4,5 @@ sounddevice>=0.4.6
 soundfile>=0.12.1
 fastapi>=0.110
 uvicorn>=0.29
+websockets>=12  # uvicorn needs it for the live view; plain "uvicorn" does not include it
 python-multipart>=0.0.9
