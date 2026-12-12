@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import platform
+import json
 import sys
 import threading
 import time
@@ -246,7 +247,78 @@ def matrix(sd):
     print("Please send a screenshot of this whole window.")
 
 
+def helper_watch(device, seconds=30):
+    """Run the exact capture helper the app uses and print its levels every
+    second, with nothing else in between (no watchdog, no browser)."""
+    import subprocess
+    from pathlib import Path
+    from .capture import BLOCK_BYTES, LEVELS
+    import time
+    root = Path(__file__).resolve().parent.parent
+    flags = 0x08000000 if sys.platform == "win32" else 0
+    p = subprocess.Popen([sys.executable, "-m", "app.capture", str(device) if device is not None else "default"],
+                         cwd=root, stdin=subprocess.PIPE, stdout=subprocess.PIPE, creationflags=flags)
+    hdr = json.loads(p.stdout.readline() or b"{}")
+    print(f"Music Assistant app-path check: the app's own mic helper, {seconds} s. Keep strumming the whole time.")
+    print(f"  helper says: {hdr}", flush=True)
+    if "error" in hdr or not hdr:
+        return
+    import queue
+    q = queue.Queue()
+
+    def reader():
+        while True:
+            b = p.stdout.read(BLOCK_BYTES)
+            q.put(b if len(b) == BLOCK_BYTES else None)
+            if len(b) < BLOCK_BYTES:
+                return
+    threading.Thread(target=reader, daemon=True).start()
+    t0 = time.time(); last = t0; n = 0; peak = np.full(LEVELS, 1e-12); silent = 0; loud = 0; stalled = 0
+    while time.time() - t0 < seconds:
+        try:
+            b = q.get(timeout=0.2)
+        except queue.Empty:
+            b = b""
+        if b is None:
+            print("  helper ended early (driver crash?)", flush=True)
+            break
+        if b:
+            peak = np.maximum(peak, np.frombuffer(b[:LEVELS * 4], np.float32)); n += 1
+        now = time.time()
+        if now - last >= 1.0 and n == 0:
+            stalled += 1
+            print(f"  {int(now - t0):3d}s    0 blocks/s  <- the mic stopped sending audio", flush=True)
+            last = now
+            continue
+        if now - last >= 1.0:
+            db = 20 * np.log10(np.maximum(peak[:hdr.get("channels", LEVELS)], 1e-12))
+            top = db.max()
+            silent += top < -90; loud += top > -60
+            print(f"  {int(now - t0):3d}s  {n:3d} blocks/s  channels dB: " + " ".join(f"{d:6.1f}" for d in db)
+                  + ("   <- digital silence" if top < -90 else ""), flush=True)
+            last = now; n = 0; peak[:] = 1e-12
+    try:
+        p.stdin.close()
+    except OSError:
+        pass
+    p.terminate()
+    print(f"\nRESULT  {loud} seconds with sound, {silent} seconds of digital silence, {stalled} seconds with no audio at all.")
+    if stalled:
+        print("  The driver stops delivering audio part way through.")
+    elif silent and loud:
+        print("  The mic goes silent part way through, outside the app's analysis too: a Windows/driver setting is cutting it.")
+    elif silent and not loud:
+        print("  This input gives no sound at all to desktop apps.")
+    else:
+        print("  The mic stays alive here, so the problem is later in the app.")
+    print("Please send a screenshot of this whole window.")
+
+
 def main():
+    if len(sys.argv) > 1 and sys.argv[1] == "live":
+        dev = int(sys.argv[2]) if len(sys.argv) > 2 and sys.argv[2].isdigit() else None
+        helper_watch(dev)
+        return
     import sounddevice as sd
     if len(sys.argv) == 1:
         print("Music Assistant mic matrix")

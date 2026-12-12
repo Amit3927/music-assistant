@@ -23,7 +23,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-12 build 9"
+VERSION = "2026-12-12 build 10"
 app = FastAPI(title="Music Assistant")
 
 
@@ -238,15 +238,16 @@ def main():
     _no_quickedit()
     import socket
     probe = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    probe.settimeout(0.5)
     try:
-        probe.bind(("127.0.0.1", args.port))
-    except OSError:
+        in_use = probe.connect_ex(("127.0.0.1", args.port)) == 0   # something is listening there
+    finally:
+        probe.close()
+    if in_use:
         print(f"\n  Another copy of Music Assistant (or another program) is already using port {args.port}.\n"
               "  The browser would show that old copy, not this one. Close the other PowerShell window,\n"
               "  or run:  Get-Process python | Stop-Process -Force   and start again.\n")
         raise SystemExit(1)
-    finally:
-        probe.close()
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
     print(f"\n  Music Assistant ({VERSION}) is running at {url}\n  Close this window to stop it.\n")
