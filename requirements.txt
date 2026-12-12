@@ -6,3 +6,4 @@ fastapi>=0.110
 uvicorn>=0.29
 websockets>=12  # uvicorn needs it for the live view; plain "uvicorn" does not include it
 python-multipart>=0.0.9
+imageio-ffmpeg>=0.5  # bundled ffmpeg: decodes MP3/M4A safely for song import

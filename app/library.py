@@ -13,6 +13,7 @@ Everything lives under data/library/<id>/ on this machine:
 from __future__ import annotations
 
 import json
+import os
 import queue
 import re
 import shutil
@@ -31,23 +32,53 @@ from .dsp import HOP, NBANDS, Analyzer, pack_overtones, suggest_sa
 ANALYSIS_SR = 44100
 
 
-def load_audio(path: Path) -> tuple[np.ndarray, int]:
-    """Returns float32 (samples, channels) and the sample rate."""
+COMPRESSED = {".mp3", ".m4a", ".aac", ".mp4", ".wma", ".opus", ".webm", ".mkv", ".mov", ".audio"}
+
+
+def find_ffmpeg() -> str | None:
+    """System ffmpeg, else the one bundled with the imageio-ffmpeg package."""
+    exe = shutil.which("ffmpeg")
+    if exe:
+        return exe
+    try:
+        import imageio_ffmpeg
+        return imageio_ffmpeg.get_ffmpeg_exe()
+    except Exception:
+        return None
+
+
+def _ffmpeg_decode(ffmpeg: str, path: Path) -> tuple[np.ndarray, int]:
     import soundfile as sf
+    tmp = path.with_suffix(".decoded.wav")
+    flags = 0x08000000 if os.name == "nt" else 0   # no console window
+    r = subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(path), "-vn", "-ac", "2", str(tmp)],
+                       capture_output=True, text=True, creationflags=flags)
+    if r.returncode != 0 or not tmp.exists():
+        raise RuntimeError(f"ffmpeg could not read the file: {(r.stderr or '').strip()[-300:]}")
+    data, sr = sf.read(str(tmp), dtype="float32", always_2d=True)
+    tmp.unlink(missing_ok=True)
+    return data, int(sr)
+
+
+def load_audio(path: Path) -> tuple[np.ndarray, int]:
+    """Returns float32 (samples, channels) and the sample rate.
+
+    MP3 and other compressed files go through ffmpeg when it is there: some
+    MP3s crash the decoder inside libsndfile, taking the whole process down.
+    """
+    import soundfile as sf
+    ffmpeg = find_ffmpeg()
+    if ffmpeg and path.suffix.lower() in COMPRESSED:
+        return _ffmpeg_decode(ffmpeg, path)
     try:
         data, sr = sf.read(str(path), dtype="float32", always_2d=True)
         return data, int(sr)
     except Exception as first:
-        ffmpeg = shutil.which("ffmpeg")
         if not ffmpeg:
             raise RuntimeError(
                 f"Couldn't read {path.suffix} directly ({first}). Use WAV, MP3, FLAC or OGG, "
                 "or install ffmpeg so other formats (m4a, aac) can be converted.") from first
-        tmp = path.with_suffix(".decoded.wav")
-        subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-i", str(path), str(tmp)], check=True)
-        data, sr = sf.read(str(tmp), dtype="float32", always_2d=True)
-        tmp.unlink(missing_ok=True)
-        return data, int(sr)
+        return _ffmpeg_decode(ffmpeg, path)
 
 
 def to_mono_44k(audio: np.ndarray, sr: int) -> np.ndarray:
@@ -102,11 +133,13 @@ def analyse_track(mono: np.ndarray, folder: Path, name: str,
 
 
 class Library:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path, start_worker: bool = True):
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         self.jobs: queue.Queue = queue.Queue()
         self.lock = threading.Lock()
+        if not start_worker:
+            return
         threading.Thread(target=self._worker, daemon=True).start()
         # anything left half-done from a previous run gets picked up again
         for meta in self.list():
@@ -121,16 +154,31 @@ class Library:
 
     def get(self, sid: str) -> dict:
         p = self._meta_path(sid)
-        if not p.exists():
-            raise KeyError(sid)
-        return json.loads(p.read_text())
+        # the importer process may be replacing the file this instant (Windows
+        # refuses to swap a file another process is reading), so retry briefly
+        for attempt in range(20):
+            if not p.exists():
+                raise KeyError(sid)
+            try:
+                return json.loads(p.read_text())
+            except (OSError, ValueError):
+                if attempt == 19:
+                    raise
+                time.sleep(0.05)
 
     def _save(self, meta: dict):
         with self.lock:
             p = self._meta_path(meta["id"])
-            tmp = p.with_suffix(".tmp")
+            tmp = p.with_suffix(f".{os.getpid()}.tmp")
             tmp.write_text(json.dumps(meta, indent=1))
-            tmp.replace(p)
+            for attempt in range(40):
+                try:
+                    tmp.replace(p)
+                    return
+                except PermissionError:
+                    if attempt == 39:
+                        raise
+                    time.sleep(0.05)
 
     def _update(self, sid: str, **kw):
         meta = self.get(sid)
@@ -143,8 +191,8 @@ class Library:
             m = d / "meta.json"
             if m.exists():
                 try:
-                    out.append(json.loads(m.read_text()))
-                except json.JSONDecodeError:
+                    out.append(self.get(d.name))
+                except Exception:
                     pass
         out.sort(key=lambda m: m.get("created", 0), reverse=True)
         return out
@@ -190,10 +238,29 @@ class Library:
 
     # ---- processing ----
     def _worker(self):
+        # Each song is imported by its own helper process: a crash in an audio
+        # decoder or in Demucs then ends only the helper, never the app.
+        import sys
+        root_dir = Path(__file__).resolve().parent.parent
         while True:
             sid = self.jobs.get()
             try:
-                self._process(sid)
+                print(f"  Importing song {sid}...", flush=True)
+                flags = 0x08000000 if os.name == "nt" else 0
+                proc = subprocess.run([sys.executable, "-m", "app.importer", str(self.root), sid],
+                                      cwd=str(root_dir), creationflags=flags)
+                meta = self.get(sid)
+                if meta.get("state") not in ("ready", "error"):
+                    code = proc.returncode
+                    crash = code in (3221225477, -1073741819, -11, 139)
+                    why = "a decoder crashed" if crash else f"exit code {code}"
+                    msg = f"The importer stopped while: {meta.get('message', '?')} ({why})."
+                    print(f"  {msg}", flush=True)
+                    self._update(sid, state="error", message=msg)
+                else:
+                    print(f"  Song {sid}: {meta.get('state')} - {meta.get('message')}", flush=True)
+            except KeyError:
+                pass   # deleted while queued
             except Exception as e:
                 traceback.print_exc()
                 try:

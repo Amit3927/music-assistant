@@ -57,8 +57,16 @@ export class SongPanel {
   }
 
   async refresh() {
-    const r = await fetch('/api/library');
-    const j = await r.json();
+    let j;
+    try {
+      const r = await fetch('/api/library');
+      j = await r.json();
+    } catch {
+      // the app may be busy or restarting; say so here instead of raising an error
+      const note = $('.stem-note', this.root);
+      if (note) note.textContent = 'The app is not answering. Check its PowerShell window, then reopen Songs.';
+      return;
+    }
     this.list = j.songs;
     const note = $('.stem-note', this.root);
     const chk = $('.want-stems', this.root);
