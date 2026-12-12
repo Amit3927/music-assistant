@@ -256,6 +256,8 @@ input[type=range].wb-scroll { width: 100%; }
 .panel canvas.pat-strip { flex: none; height: 190px; border-bottom: 1px solid var(--line); cursor: pointer; }
 .pat-body { flex: 1; display: flex; min-height: 0; }
 .panel .pat-body canvas.pat-grid { flex: 1; min-width: 0; height: auto; cursor: crosshair; touch-action: none; }
+.pat-3d { flex: 1; min-width: 0; position: relative; }
+.pat-3d canvas { display: block; }
 .pat-side { width: 250px; flex: none; border-left: 1px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
 .pat-side-head { padding: 6px 8px; font-weight: 600; color: #fff; border-bottom: 1px solid var(--line); font-size: 12px; }
 .pat-marks { flex: 1; overflow-y: auto; padding: 4px; display: flex; flex-direction: column; gap: 3px; }

@@ -60,7 +60,7 @@ export class PatternView {
     this.root.innerHTML = `
       <div class="panel-head"><span>Pattern</span>
         <div class="seg pat-src"><button data-v="song" title="the song open in Songs">reference song</button><button data-v="live" title="the last minutes of your playing">you, live</button></div>
-        <div class="seg pat-view"><button data-v="cycle" title="one or more cycles, every layer">cycle</button><button data-v="stack" title="one layer, every cycle under the one before">stacked</button></div>
+        <div class="seg pat-view"><button data-v="cycle" title="one or more cycles, every layer">cycle</button><button data-v="stack" title="one layer, every cycle under the one before">stacked</button><button data-v="tunnel" title="3D: each cycle a ring, the rings run into depth">tunnel</button><button data-v="kit" title="3D: the kit from the stool, lighting up as it's played">kit</button></div>
         <span class="pat-title muted"></span>
       </div>
       <div class="pat-ctl">
@@ -77,7 +77,7 @@ export class PatternView {
         <span class="pat-info muted small"></span>
       </div>
       <canvas class="pat-strip"></canvas>
-      <div class="pat-body"><canvas class="pat-grid"></canvas>
+      <div class="pat-body"><canvas class="pat-grid"></canvas><div class="pat-3d hidden"></div>
         <div class="pat-side"><div class="pat-side-head">Your marks <span class="muted small">drag on the grid to add</span></div><div class="pat-marks"></div>
           <div class="pat-legend muted small"></div></div></div>
       <div class="pat-inspect muted small">&nbsp;</div>
@@ -115,7 +115,7 @@ export class PatternView {
     const r = this.root;
     const seg = (cls, fn) => { $(cls, r).onclick = e => { const v = e.target.dataset.v; if (v != null) fn(v); }; };
     seg('.pat-src', v => { this.src = v; this.sel = 0; this.scroll = 0; this.loadUser(); this.rebuild(); if (v === 'live') this.pollLive(true); this.syncButtons(); });
-    seg('.pat-view', v => { this.view = v; this.syncButtons(); this.dirty = true; });
+    seg('.pat-view', v => { this.view = v; this.syncButtons(); this.dirty = true; if (this.is3d()) this.ensure3d(); });
     seg('.pat-sub', v => this.setCyc({ sub: +v }));
     seg('.pat-show', v => this.setCyc({ show: +v }));
   }
@@ -131,6 +131,30 @@ export class PatternView {
     $('.pat-live', r).classList.toggle('hidden', this.src !== 'live');
     $('.pat-layer', r).classList.toggle('hidden', this.view !== 'stack');
     $('.pat-showw', r).classList.toggle('hidden', this.view !== 'cycle');
+    this.grid.classList.toggle('hidden', this.is3d());
+    $('.pat-3d', r).classList.toggle('hidden', !this.is3d());
+    if (this.p3d && this.is3d() && this.p3d.mode !== this.view) this.p3d.setMode(this.view);
+  }
+
+  is3d() { return this.view === 'tunnel' || this.view === 'kit'; }
+
+  async ensure3d() {
+    if (this.p3d || this.loading3d) return;
+    this.loading3d = true;
+    const { Pattern3D } = await import('./pattern3d.js?v=20');
+    this.p3d = new Pattern3D($('.pat-3d', this.root), this);
+    this.p3d.setModel(this.model);
+    this.p3d.setMode(this.view);
+  }
+
+  // a bead clicked in 3D
+  pick3d(ref) {
+    const m = this.model;
+    if (!m) return;
+    const w = m.grid.where(ref.hit.t);
+    this.follow = false; this.syncButtons();
+    this.sel = ref.c; this.dirty = true;
+    this.inspect({ c: ref.c, m: w.m, hitObj: ref.hit, hm: w.m });
   }
 
   // ------------------------------------------------------------- data ----
@@ -254,6 +278,7 @@ export class PatternView {
     this.fillLayerSelect();
     this.renderMarks();
     this.legend();
+    if (this.p3d) this.p3d.setModel(this.model);
   }
 
   fillCycleSelect(autoL, c) {
@@ -296,13 +321,14 @@ export class PatternView {
     const lanes = m.d.lanes.map(l => `<span><i style="background:${LANE_COLORS[l.id]}"></i>${l.name}</span>`).join('');
     const fx = FX.map(f => `<span><i style="background:${f.color}"></i>${f.name}</span>`).join('');
     $('.pat-legend', this.root).innerHTML = `<div class="pat-leg">${lanes}</div><div class="pat-leg">sound per beat: ${fx}</div>
-      <div>The kit is guessed from pitch, noise and ring time: right-click a dot to move it to the right piece, shift-click an empty cell to add one. Double-click plays from there.</div>`;
+      <div>The kit is guessed from pitch, noise and ring time: right-click a dot to move it to the right piece, shift-click an empty cell to add one. Double-click plays from there. In tunnel and kit: drag to turn, wheel to zoom, click a bead to look at it.</div>`;
   }
 
   // ------------------------------------------------------------ marks ----
   marks() { return this.user[this.src]?.marks || []; }
 
   renderMarks() {
+    if (this.p3d && this.model) this.p3d.drawMarks();
     const el = $('.pat-marks', this.root);
     el.innerHTML = '';
     const m = this.model;
@@ -591,11 +617,13 @@ export class PatternView {
       const w = m.grid.where(now);
       if (this.follow && w.c >= 0 && w.c < m.grid.cycles.length) {
         const show = this.view === 'cycle' ? this.cyc().show : 1;
+        if (this.is3d() && w.c !== this.sel) this.sel = w.c;
         if (w.c < this.sel || w.c >= this.sel + show) { this.sel = w.c; this.scrollTo = w.c; }
       }
       if (now !== this.lastNow) { this.lastNow = now; this.dirty = true; }
     }
     this.now = now;
+    if (this.p3d && this.is3d()) this.p3d.frame(now, this.sel);
     if (!this.dirty || !this.root.getClientRects().length) return;
     this.dirty = false;
     this.drawStrip();
@@ -681,7 +709,7 @@ export class PatternView {
       ctx.fillText(this.src === 'song' ? 'Open a song in Songs, then its pattern shows here.' : 'Press Start listening and play: taps and knocks become the kit, notes become the melody rows.', 20, 30);
       return;
     }
-    if (this.view === 'cycle') this.drawCycle(ctx, W, H); else this.drawStack(ctx, W, H);
+    if (this.view === 'cycle') this.drawCycle(ctx, W, H); else if (this.view === 'stack') this.drawStack(ctx, W, H);
   }
 
   // header with matra numbers, vibhag lines and sam
