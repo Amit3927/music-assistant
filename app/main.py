@@ -23,8 +23,18 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-12 build 7"
+VERSION = "2026-12-12 build 8"
 app = FastAPI(title="Music Assistant")
+
+
+@app.middleware("http")
+async def no_stale_pages(request, call_next):
+    # The page's scripts must always match the engine. Browsers otherwise keep
+    # old copies of the JavaScript after an update, even across reloads.
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/library/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
 engine = LiveEngine(DATA)
 library = Library(DATA / "library")
 
