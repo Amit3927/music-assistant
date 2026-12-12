@@ -177,6 +177,23 @@ that's a different fix.
 
 ## Troubleshooting
 
+### It isn't hearing me: run the mic check
+
+The level bar next to the mic list moves when sound arrives. If it stays
+empty, close the app's PowerShell window and run, in the project folder:
+
+```powershell
+.\.venv\Scripts\python.exe -m app.miccheck
+```
+
+Strum or talk while it tests each input for 3 seconds. It prints every input
+with a number, how loud each one heard you, and which one to use. Pick that
+number in the app's mic list (entries start with the same number). To test a
+single input, add its number: `.\.venv\Scripts\python.exe -m app.miccheck 3`.
+
+The PowerShell window running the app also prints the input and sample rate
+it opened, or the reason it couldn't open one.
+
 - **"Couldn't open the mic"**: check the privacy setting above, close other
   apps that hold the mic (Zoom, Teams), and try another entry in the mic list.
 - **Port in use**: start it with `.\.venv\Scripts\python.exe -m app.main --port 8800`.

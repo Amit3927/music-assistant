@@ -18,6 +18,9 @@ const api = async (path, body) => {
   return j;
 };
 const status = msg => ($('status').textContent = msg);
+const CHECK = '<code>.\\.venv\\Scripts\\python.exe -m app.miccheck</code>';
+const banner = html => { $('banner-text').innerHTML = html; $('banner').classList.remove('hidden'); };
+const hideBanner = () => $('banner').classList.add('hidden');
 
 // ---- settings, remembered in this browser only ----
 const saved = JSON.parse(localStorage.getItem('ma-settings') || '{}');
@@ -82,9 +85,28 @@ async function init() {
 
   // ---- mic ----
   let listening = st.listening;
-  const devs = await api('/api/devices').catch(e => { status(e.message); return { devices: [] }; });
+  $('banner-close').onclick = hideBanner;
+  const devs = await api('/api/devices').catch(e => { banner(`${e.message}<br>Close the app's PowerShell window, then run ${CHECK} in the same folder and send the result.`); return { devices: [] }; });
+  if (!devs.devices.length && $('banner').classList.contains('hidden')) banner(`No microphone found. Check Settings → Privacy &amp; security → Microphone → "Let desktop apps access your microphone", then restart the app.`);
+
+  // input level meter and a watchdog for a silent or missing mic
+  let lastFrame = 0, loudSeen = 0, startedAt = 0;
+  subscribe(f => {
+    if (f.src !== 'you') return;
+    lastFrame = performance.now();
+    if (f.rms > -70) loudSeen = lastFrame;
+    $('meter-fill').style.width = Math.max(0, Math.min(100, (f.rms + 80) / 70 * 100)) + '%';
+  });
+  setInterval(() => {
+    if (!listening) return;
+    const now = performance.now();
+    if (now - startedAt < 3000) return;
+    if (now - lastFrame > 2500) banner(`Listening, but no sound is reaching the app from <b>${$('device').selectedOptions[0]?.text || 'the mic'}</b>. Try another entry in the mic list. If none work, stop the app and run ${CHECK}.`);
+    else if (now - loudSeen > 8000) banner(`The mic is almost silent. Check that it isn't muted (Settings → System → Sound → Input, and any mic-mute key), that desktop apps may use it, or pick another entry in the mic list. ${CHECK} tests each one.`);
+    else if (!$('banner').classList.contains('hidden') && /no sound|almost silent/.test($('banner-text').textContent)) hideBanner();
+  }, 1000);
   $('device').add(new Option('default mic', ''));
-  for (const d of devs.devices) $('device').add(new Option(`${d.name} (${d.api})`, d.id));
+  for (const d of devs.devices) $('device').add(new Option(`${d.id}: ${d.name} (${d.api})${d.default ? " · default" : ""}`, d.id));
   if (saved.device != null && [...$('device').options].some(o => o.value === String(saved.device))) $('device').value = saved.device;
   $('device').onchange = async () => { persist(); if (listening) { await stopListening(); await startListening(); } };
   $('gate').value = st.gate;
@@ -97,8 +119,9 @@ async function init() {
       const r = await api('/api/listen/start', { device: dv === '' ? null : +dv });
       await loadBands(r.sr);
       listening = true;
+      startedAt = performance.now(); loudSeen = startedAt; hideBanner();
       status(`Listening on ${r.device} at ${r.sr} Hz. Audio stays on this laptop.`);
-    } catch (e) { status(e.message); }
+    } catch (e) { banner(`${e.message}<br>Pick another entry in the mic list and press Start listening again. If none work, stop the app and run ${CHECK}.`); }
     setListenBtn();
   }
   async function stopListening() {

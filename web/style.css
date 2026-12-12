@@ -93,3 +93,10 @@ main {
 .chord-name { font-size: 34px; font-weight: 400; color: #ffd98a; line-height: 1.1; }
 .chord-name .slash { font-size: 22px; color: #c9a86a; }
 .chord-notes { font-size: 13px; margin-top: 2px; }
+
+.meter { width: 70px; height: 8px; border-radius: 4px; background: #1a1a2a; overflow: hidden; }
+#meter-fill { height: 100%; width: 0; background: linear-gradient(90deg, #2a8f85, var(--teal) 70%, #ffd166 90%, var(--red)); transition: width .08s linear; }
+.banner { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); max-width: 760px; z-index: 20;
+  background: #2a1218; border: 1px solid #7a2a3a; color: #ffd9de; border-radius: 8px; padding: 10px 14px; display: flex; gap: 12px; align-items: flex-start; font-size: 13px; box-shadow: 0 8px 30px #000a; }
+.banner code { background: #0006; padding: 1px 5px; border-radius: 4px; user-select: all; }
+.status { font-size: 12px; color: #a0a0b8; }

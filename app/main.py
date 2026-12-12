@@ -43,6 +43,7 @@ def status():
         "recording": engine.recorder is not None,
         "sr": engine.sr,
         "gate": engine.gate_db,
+        "blocks_in": engine.blocks_in,
         "stems_available": stems.available(),
         "hop": HOP,
         "bands": NBANDS,
@@ -62,6 +63,7 @@ def devices():
     try:
         return {"devices": LiveEngine.devices()}
     except Exception as e:
+        print(f"  Couldn't list audio devices: {e}")
         raise HTTPException(500, f"Couldn't list audio devices: {e}")
 
 
@@ -70,6 +72,7 @@ def listen_start(req: StartReq):
     try:
         return engine.start(req.device)
     except Exception as e:
+        print(f"  Couldn't open the mic: {e}")
         raise HTTPException(500, f"Couldn't open the mic: {e}")
 
 

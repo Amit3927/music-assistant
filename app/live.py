@@ -71,6 +71,7 @@ class LiveEngine:
         self.device = None
         self._calib: list | None = None
         self.dropped = 0
+        self.blocks_in = 0
 
     # ---- devices ----
     @staticmethod
@@ -80,11 +81,12 @@ class LiveEngine:
         default_in = sd.default.device[0] if sd.default.device else None
         hostapis = sd.query_hostapis()
         for i, d in enumerate(sd.query_devices()):
-            if d["max_input_channels"] > 0:
+            api = hostapis[d["hostapi"]]["name"]
+            if d["max_input_channels"] > 0 and "WDM-KS" not in api:  # WDM-KS tends to hang
                 out.append({
                     "id": i,
                     "name": d["name"],
-                    "api": hostapis[d["hostapi"]]["name"],
+                    "api": api,
                     "sr": d["default_samplerate"],
                     "default": i == default_in,
                 })
@@ -95,16 +97,27 @@ class LiveEngine:
         import sounddevice as sd
         self.stop()
         info = sd.query_devices(device, "input")
-        self.sr = float(info["default_samplerate"]) or 48000.0
         self.device = device
-        self.analyzer = Analyzer(self.sr, self.gate_db)
-        self.running = True
-        self.worker = threading.Thread(target=self._run, daemon=True)
-        self.worker.start()
-        self.stream = sd.InputStream(device=device, channels=1, samplerate=self.sr,
-                                     blocksize=HOP, dtype="float32", callback=self._callback)
-        self.stream.start()
-        return {"sr": self.sr, "device": info["name"]}
+        self.blocks_in = 0
+        errors = []
+        # some Windows drivers refuse their own "default" rate; try the usual ones too
+        for rate in dict.fromkeys([float(info["default_samplerate"] or 48000.0), 48000.0, 44100.0]):
+            try:
+                stream = sd.InputStream(device=device, channels=1, samplerate=rate,
+                                        blocksize=HOP, dtype="float32", callback=self._callback)
+            except Exception as e:
+                errors.append(f"{int(rate)} Hz: {e}")
+                continue
+            self.sr = rate
+            self.analyzer = Analyzer(self.sr, self.gate_db)
+            self.running = True
+            self.worker = threading.Thread(target=self._run, daemon=True)
+            self.worker.start()
+            self.stream = stream
+            self.stream.start()
+            print(f"  Listening on {info['name']} at {int(rate)} Hz")
+            return {"sr": self.sr, "device": info["name"]}
+        raise RuntimeError(f"{info['name']} would not open. " + "; ".join(errors))
 
     def stop(self):
         self.running = False
@@ -121,6 +134,7 @@ class LiveEngine:
             self.worker = None
 
     def _callback(self, indata, frames, time_info, status):
+        self.blocks_in += 1
         try:
             self.blocks.put_nowait(indata[:, 0].copy())
         except queue.Full:
