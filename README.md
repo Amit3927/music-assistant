@@ -211,6 +211,7 @@ it opened, or the reason it couldn't open one.
   three.js (MIT license) for the 3D sculpture. No build step, no CDN.
 - Live-audio diagnosis (app closed): `.\.venv\Scripts\python.exe -m app.diagnose 5` with your input number.
 - App-path check (app closed): `.\.venv\Scripts\python.exe -m app.diagnose live 5` runs the exact mic helper the app uses for 30 s and prints each channel's level every second, so you can see whether the mic goes silent or stops on its own.
+- WASAPI inputs open in exclusive mode first, which takes the sound straight from the driver and skips Windows voice effects (noise suppression, Voice Clarity) that fade a sustained guitar out. Other apps cannot use the mic while the app listens this way. The status line shows "exclusive mode" or "shared mode".
 - Tests: `.\.venv\Scripts\python.exe -m pytest`, `node tests/periodicity.test.mjs` and `node tests/chords.test.mjs`.
 
 ## Not in v0 yet

@@ -81,6 +81,7 @@ class LiveEngine:
         self._sec_peak = None
         self.chan_db: list = []
         self.chosen = 0
+        self.mode = ""
         self.blocks_per_s = 0
         self.had_signal = False
         self.dead_secs = 0
@@ -149,7 +150,7 @@ class LiveEngine:
             self.health = "ok"
             self.watchdog = threading.Thread(target=self._watch, args=(sd,), daemon=True)
             self.watchdog.start()
-            print(f"  Listening on {opened['name']} at {int(self.sr)} Hz, {self.channels} channel(s)", flush=True)
+            print(f"  Listening on {opened['name']} at {int(self.sr)} Hz, {self.channels} channel(s), {self.mode} mode", flush=True)
             return {"sr": self.sr, "device": opened["name"], "channels": self.channels}
 
     def _spawn(self, device):
@@ -177,6 +178,7 @@ class LiveEngine:
         if self.analyzer is not None and abs(result["sr"] - self.sr) > 1:
             self.analyzer = Analyzer(result["sr"], self.gate_db)
         self.sr, self.channels = float(result["sr"]), int(result["channels"])
+        self.mode = result.get("mode", "shared")
         self.proc = proc
         self.reader = threading.Thread(target=self._read_helper, args=(proc,), daemon=True)
         self.reader.start()

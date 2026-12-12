@@ -67,21 +67,41 @@ def main():
 
     errors = []
     chans = int(max(1, min(info["max_input_channels"], LEVELS)))
-    stream = None
+    default_rate = float(info["default_samplerate"] or 48000.0)
+    try:
+        api = sd.query_hostapis()[info["hostapi"]]["name"]
+    except Exception:
+        api = ""
+    # WASAPI exclusive mode takes the mic straight from the driver, skipping
+    # Windows' voice effects (noise suppression, Voice Clarity) that treat a
+    # sustained guitar as noise and fade it out after the first strum.
+    attempts = []
+    if "WASAPI" in api and not os.environ.get("MA_SHARED"):
+        try:
+            excl = sd.WasapiSettings(exclusive=True)
+            for ch in dict.fromkeys([chans, 2, 4, 1]):
+                for rate in (48000.0, 44100.0, 96000.0, 16000.0):
+                    attempts.append((ch, rate, excl, "exclusive"))
+        except Exception as e:
+            errors.append(f"exclusive mode unavailable: {e}")
     for ch in dict.fromkeys([chans, 2 if chans >= 2 else 1, 1]):
         # some Windows drivers refuse their own "default" rate; try the usual ones too
-        for rate in dict.fromkeys([float(info["default_samplerate"] or 48000.0), 48000.0, 44100.0]):
-            try:
-                stream = sd.InputStream(device=device, channels=ch, samplerate=rate, blocksize=HOP,
-                                        dtype="float32", callback=cb)
-                stream.start()
-                header({"sr": rate, "channels": ch, "name": info["name"]})
-                break
-            except Exception as e:
-                errors.append(f"{ch} ch {int(rate)} Hz: {e}")
-                stream = None
-        if stream is not None:
+        for rate in dict.fromkeys([default_rate, 48000.0, 44100.0]):
+            attempts.append((ch, rate, None, "shared"))
+    stream = None
+    for ch, rate, extra, mode in attempts:
+        if ch > info["max_input_channels"] and mode == "shared":
+            continue
+        try:
+            kw = {"extra_settings": extra} if extra is not None else {}
+            stream = sd.InputStream(device=device, channels=ch, samplerate=rate, blocksize=HOP,
+                                    dtype="float32", callback=cb, **kw)
+            stream.start()
+            header({"sr": rate, "channels": min(ch, LEVELS), "name": info["name"], "mode": mode})
             break
+        except Exception as e:
+            errors.append(f"{mode} {ch} ch {int(rate)} Hz: {e}")
+            stream = None
     if stream is None:
         header({"error": f"{info['name']} would not open. " + "; ".join(errors[:3])})
         return 1

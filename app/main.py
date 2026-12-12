@@ -23,7 +23,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-12 build 10"
+VERSION = "2026-12-12 build 11"
 app = FastAPI(title="Music Assistant")
 
 
@@ -61,6 +61,7 @@ def status():
         "channels": engine.channels,
         "restarts": engine.restarts,
         "chan_db": engine.chan_db,
+        "mode": engine.mode,
         "chosen": engine.chosen,
         "blocks_per_s": engine.blocks_per_s,
         "device": engine.device,

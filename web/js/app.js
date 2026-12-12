@@ -120,7 +120,7 @@ async function init() {
     // signal check: every stage from mic channel to page, in one line
     const pct = v => (sec.n ? Math.round(100 * v / sec.n) : 0) + '%';
     const chans = st2 && st2.chan_db && st2.chan_db.length ? st2.chan_db.map((d, i) => (i === st2.chosen ? `[${Math.round(d)}]` : Math.round(d))).join(' ') : '–';
-    $('status').innerHTML = `<b>signal</b> mic channels dB: ${chans} · mic ${st2 ? st2.blocks_per_s : '?'} blocks/s · page ${fps} frames/s, loudest ${sec.n ? Math.round(sec.peak) : '–'} dB, above gate ${pct(sec.gated)}, with pitch ${pct(sec.pitched)} · gate ${$('gate').value} dB${st2 && st2.health && st2.health !== 'ok' ? ' · ' + st2.health : ''}${st2 && st2.errors ? ` · engine errors ${st2.errors}` : ''}`;
+    $('status').innerHTML = `<b>signal</b> mic channels dB: ${chans} · mic ${st2 ? st2.blocks_per_s : '?'} blocks/s · page ${fps} frames/s, loudest ${sec.n ? Math.round(sec.peak) : '–'} dB, above gate ${pct(sec.gated)}, with pitch ${pct(sec.pitched)} · gate ${$('gate').value} dB${st2 && st2.mode ? ' · ' + st2.mode + ' mode' : ''}${st2 && st2.health && st2.health !== 'ok' ? ' · ' + st2.health : ''}${st2 && st2.errors ? ` · engine errors ${st2.errors}` : ''}`;
     sec.n = 0; sec.peak = -240; sec.gated = 0; sec.pitched = 0;
     if (fps === 0 && engineAlive && performance.now() - startedAt > 3000) {
       stalls++;
