@@ -116,6 +116,7 @@ async function init() {
     const blocks = st2 ? st2.blocks_in : null;
     const engineAlive = blocks != null && lastBlocks != null && blocks > lastBlocks;
     lastBlocks = blocks;
+    if (st2 && st2.device != null && String(st2.device) !== $('device').value && [...$('device').options].some(o => o.value === String(st2.device))) { $('device').value = String(st2.device); persist(); }
     // signal check: every stage from mic channel to page, in one line
     const pct = v => (sec.n ? Math.round(100 * v / sec.n) : 0) + '%';
     const chans = st2 && st2.chan_db && st2.chan_db.length ? st2.chan_db.map((d, i) => (i === st2.chosen ? `[${Math.round(d)}]` : Math.round(d))).join(' ') : '–';

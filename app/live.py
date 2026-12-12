@@ -81,6 +81,9 @@ class LiveEngine:
         self.chan_db: list = []
         self.chosen = 0
         self.blocks_per_s = 0
+        self.had_signal = False
+        self.dead_secs = 0
+        self.tried_devices: set = set()
         self.sr = 48000.0
         self.analyzer: Analyzer | None = None
         self.blocks: queue.Queue = queue.Queue(maxsize=400)
@@ -131,6 +134,9 @@ class LiveEngine:
         self.device = device
         self.device_info = info
         self.blocks_in = 0
+        self.restarts = 0
+        self.dead_secs = 0
+        self.tried_devices = set()
         self._chan_peak = None
         opened = self._open(sd, device, info)
         self.analyzer = Analyzer(self.sr, self.gate_db)
@@ -186,23 +192,69 @@ class LiveEngine:
             if sp is not None:
                 sp[:] = 0
             expected = self.sr / HOP
+            loud = max(self.chan_db) if self.chan_db else -240.0
+            if loud > -80:
+                self.had_signal = True
+            # every channel at the -96 dB floor while blocks still arrive means
+            # the driver has muted the stream (seen on Intel Smart Sound arrays)
+            dead = n >= expected * 0.5 and loud < -92
+            self.dead_secs = self.dead_secs + 1 if dead else 0
             if n < expected * 0.5 or n > expected * 1.6:
                 bad += 1
             else:
                 bad = 0
-                self.health = "ok"
+                if not dead:
+                    self.health = "ok"
+            reason = None
             if bad >= 2:
-                self.health = f"mic delivered {n} blocks/s (expected {expected:.0f}); reopening it"
-                print(f"  {self.health}", flush=True)
+                reason = f"mic delivered {n} blocks/s (expected {expected:.0f})"
+            elif self.dead_secs >= 4:
+                reason = "mic went digitally silent (all channels at the floor)"
+            if reason:
                 self.restarts += 1
+                self.dead_secs = 0
+                bad = 0
+                # first try reopening the same input; after that move to the
+                # same microphone through another Windows audio system
+                switch = self.restarts >= 2
+                target = self._sibling(sd) if switch else None
+                if target is not None:
+                    self.device = target
+                    self.device_info = sd.query_devices(target, "input")
+                    api = sd.query_hostapis()[self.device_info["hostapi"]]["name"]
+                    self.health = f"{reason}; switched to input {target} [{api}]"
+                else:
+                    self.health = f"{reason}; reopening it"
+                print(f"  {self.health}", flush=True)
                 self._close_stream()
                 try:
                     self._open(sd, self.device, self.device_info)
                 except Exception as e:
                     self.health = f"couldn't reopen the mic: {e}"
                     print(f"  {self.health}", flush=True)
-                bad = 0
                 last = self.blocks_in
+
+    def _sibling(self, sd):
+        """The same physical mic through the next Windows audio system, MME first."""
+        try:
+            apis = sd.query_hostapis()
+            name = (self.device_info or {}).get("name", "")[:24]
+            cur = self.device if self.device is not None else sd.default.device[0]
+            tried = self.tried_devices
+            tried.add(cur)
+            order = {"MME": 0, "Windows WASAPI": 1, "Windows DirectSound": 2}
+            cands = []
+            for i, d in enumerate(sd.query_devices()):
+                api = apis[d["hostapi"]]["name"]
+                if d["max_input_channels"] > 0 and i not in tried and "WDM-KS" not in api and d["name"][:24] == name:
+                    cands.append((order.get(api, 9), i))
+            if not cands:
+                return None
+            pick = sorted(cands)[0][1]
+            tried.add(pick)
+            return pick
+        except Exception:
+            return None
 
     def stop(self):
         self.running = False
