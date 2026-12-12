@@ -99,4 +99,5 @@ main {
 .banner { position: fixed; top: 56px; left: 50%; transform: translateX(-50%); max-width: 760px; z-index: 20;
   background: #2a1218; border: 1px solid #7a2a3a; color: #ffd9de; border-radius: 8px; padding: 10px 14px; display: flex; gap: 12px; align-items: flex-start; font-size: 13px; box-shadow: 0 8px 30px #000a; }
 .banner code { background: #0006; padding: 1px 5px; border-radius: 4px; user-select: all; }
-.status { font-size: 12px; color: #a0a0b8; }
+.status { font-size: 12px; color: #c8c8dc; background: #05050bcc; padding: 2px 6px; border-radius: 4px; }
+.status b { color: var(--teal); font-weight: 600; }

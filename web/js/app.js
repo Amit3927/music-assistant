@@ -34,6 +34,8 @@ onError(msg => {
 
 async function init() {
   const st = await api('/api/status');
+  document.querySelector('.brand').title = st.version;
+  document.querySelector('.brand').insertAdjacentHTML('beforeend', ` <span class="muted small">${st.version}</span>`);
   await loadBands(48000);
 
   const spec = new Spectrogram($('spec'), $('spec-readout'));
@@ -96,8 +98,10 @@ async function init() {
 
   // input level meter and a watchdog for a silent or missing mic
   let lastFrame = 0, loudSeen = 0, startedAt = 0;
+  const sec = { n: 0, peak: -240, gated: 0, pitched: 0 };
   subscribe(f => {
     if (f.src !== 'you') return;
+    sec.n++; sec.peak = Math.max(sec.peak, f.rms); sec.gated += f.rms > +$('gate').value; sec.pitched += f.f0 > 0;
     lastFrame = performance.now();
     if (f.rms > -70) loudSeen = lastFrame;
     $('meter-fill').style.width = Math.max(0, Math.min(100, (f.rms + 80) / 70 * 100)) + '%';
@@ -112,7 +116,11 @@ async function init() {
     const blocks = st2 ? st2.blocks_in : null;
     const engineAlive = blocks != null && lastBlocks != null && blocks > lastBlocks;
     lastBlocks = blocks;
-    $('status').textContent = `listening · ${fps} frames/s reaching the page · engine ${engineAlive ? 'hearing audio' : 'no audio blocks'}${st2 && st2.channels > 1 ? ` · ${st2.channels} mic channels` : ''}${st2 && st2.health && st2.health !== 'ok' ? ` · ${st2.health}` : ''}${st2 && st2.errors ? ` · engine errors: ${st2.errors}` : ''}`;
+    // signal check: every stage from mic channel to page, in one line
+    const pct = v => (sec.n ? Math.round(100 * v / sec.n) : 0) + '%';
+    const chans = st2 && st2.chan_db && st2.chan_db.length ? st2.chan_db.map((d, i) => (i === st2.chosen ? `[${Math.round(d)}]` : Math.round(d))).join(' ') : '–';
+    $('status').innerHTML = `<b>signal</b> mic channels dB: ${chans} · mic ${st2 ? st2.blocks_per_s : '?'} blocks/s · page ${fps} frames/s, loudest ${sec.n ? Math.round(sec.peak) : '–'} dB, above gate ${pct(sec.gated)}, with pitch ${pct(sec.pitched)} · gate ${$('gate').value} dB${st2 && st2.health && st2.health !== 'ok' ? ' · ' + st2.health : ''}${st2 && st2.errors ? ` · engine errors ${st2.errors}` : ''}`;
+    sec.n = 0; sec.peak = -240; sec.gated = 0; sec.pitched = 0;
     if (fps === 0 && engineAlive && performance.now() - startedAt > 3000) {
       stalls++;
       reconnectLive();

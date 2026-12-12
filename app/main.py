@@ -23,6 +23,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
+VERSION = "2026-12-12 build 7"
 app = FastAPI(title="Music Assistant")
 engine = LiveEngine(DATA)
 library = Library(DATA / "library")
@@ -39,6 +40,7 @@ class GateReq(BaseModel):
 @app.get("/api/status")
 def status():
     return {
+        "version": VERSION,
         "listening": engine.running,
         "recording": engine.recorder is not None,
         "sr": engine.sr,
@@ -48,6 +50,9 @@ def status():
         "health": engine.health,
         "channels": engine.channels,
         "restarts": engine.restarts,
+        "chan_db": engine.chan_db,
+        "chosen": engine.chosen,
+        "blocks_per_s": engine.blocks_per_s,
         "stems_available": stems.available(),
         "hop": HOP,
         "bands": NBANDS,
@@ -222,7 +227,7 @@ def main():
     _no_quickedit()
     if not args.no_browser:
         threading.Timer(1.2, lambda: webbrowser.open(url)).start()
-    print(f"\n  Music Assistant is running at {url}\n  Close this window to stop it.\n")
+    print(f"\n  Music Assistant ({VERSION}) is running at {url}\n  Close this window to stop it.\n")
     uvicorn.run(app, host="127.0.0.1", port=args.port, log_level="warning")
 
 

@@ -77,6 +77,10 @@ class LiveEngine:
         self.restarts = 0
         self.device_info = None
         self._chan_peak = None
+        self._sec_peak = None
+        self.chan_db: list = []
+        self.chosen = 0
+        self.blocks_per_s = 0
         self.sr = 48000.0
         self.analyzer: Analyzer | None = None
         self.blocks: queue.Queue = queue.Queue(maxsize=400)
@@ -176,6 +180,11 @@ class LiveEngine:
             if not self.running:
                 break
             n, last = self.blocks_in - last, self.blocks_in
+            self.blocks_per_s = n
+            sp = self._sec_peak
+            self.chan_db = [round(float(20 * np.log10(v + 1e-12)), 1) for v in sp] if sp is not None else []
+            if sp is not None:
+                sp[:] = 0
             expected = self.sr / HOP
             if n < expected * 0.5 or n > expected * 1.6:
                 bad += 1
@@ -217,9 +226,16 @@ class LiveEngine:
                 if cp is None or len(cp) != len(lv):
                     cp = self._chan_peak = np.zeros(len(lv))
                 np.maximum(cp * 0.9995, lv, out=cp)
-                block = indata[:, int(np.argmax(cp))]
+                self.chosen = int(np.argmax(cp))
+                block = indata[:, self.chosen]
             else:
+                lv = np.sqrt(np.mean(indata[:, :1] ** 2, axis=0))
+                self.chosen = 0
                 block = indata[:, 0]
+            sp = self._sec_peak
+            if sp is None or len(sp) != len(lv):
+                sp = self._sec_peak = np.zeros(len(lv))
+            np.maximum(sp, lv, out=sp)
             self.blocks.put_nowait(block.astype(np.float32, copy=True))
         except queue.Full:
             self.dropped += 1
