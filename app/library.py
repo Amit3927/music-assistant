@@ -312,31 +312,68 @@ class Library:
     def _process(self, sid: str):
         meta = self.get(sid)
         folder = self.root / sid
-        self._update(sid, state="loading", message="Reading the file", progress=0.0)
+        # one honest status line: the stage, what it is doing and how long it has been at it,
+        # refreshed every 2 s so a slow step never looks frozen
+        st = {"stage": "Reading the file", "detail": "", "t0": time.time(), "p": 0.0, "done": False}
+
+        def stage(name, detail="", state=None, progress=None):
+            st.update(stage=name, detail=detail, t0=time.time())
+            if progress is not None:
+                st["p"] = progress
+            print(f"  [{sid}] {name}{(' - ' + detail) if detail else ''}", flush=True)
+            beat(state)
+
+        def beat(state=None):
+            el = int(time.time() - st["t0"])
+            msg = st["stage"] + (f": {st['detail']}" if st["detail"] else "") + f" ({el // 60}:{el % 60:02d})"
+            kw = {"message": msg, "progress": round(st["p"], 3)}
+            if state:
+                kw["state"] = state
+            try:
+                self._update(sid, **kw)
+            except Exception:
+                pass
+
+        def heartbeat():
+            while not st["done"]:
+                time.sleep(2)
+                if not st["done"]:
+                    beat()
+        threading.Thread(target=heartbeat, daemon=True).start()
+        try:
+            self._steps(sid, meta, folder, stage, st)
+        finally:
+            st["done"] = True
+
+    def _steps(self, sid, meta, folder, stage, st):
+        stage("Reading the file", state="loading", progress=0.0)
         audio, sr = load_audio(folder / meta["original"])
         duration = len(audio) / sr
         import soundfile as sf
         mix = audio[:, :2]
         peak = float(np.abs(mix).max()) or 1.0
-        self._update(sid, message="Saving the mix")
+        stage("Saving the mix", f"{int(duration // 60)}:{int(duration % 60):02d} long")
         write_ogg(folder / "mix.ogg", mix / max(1.0, peak), sr)
         self._update(sid, duration=round(duration, 2), sr=sr)
 
         tracks = ["mix"]
         if meta.get("want_stems"):
-            t0 = time.time()
-            self._update(sid, state="separating", message="Splitting into stems (CPU, a few minutes)")
+            t0 = [time.time()]
 
-            def prog(p):
-                el = time.time() - t0
+            def status(name, detail=""):
+                t0[0] = time.time()
+                stage(name, detail, state="separating", progress=0.0)
+
+            def prog(p, detail=""):
+                el = time.time() - t0[0]
                 eta = el / p - el if p > 0.02 else None
-                msg = "Splitting into stems" + (f", about {int(eta // 60)}m {int(eta % 60)}s left" if eta else "")
-                self._update(sid, progress=round(p, 3), message=msg)
+                st["p"] = p
+                st["detail"] = f"{round(p * 100)}%" + (f", about {int(eta // 60)}m {int(eta % 60):02d}s left" if eta else "") + (f", {detail}" if detail else "")
 
-            paths = stems.separate(audio, sr, folder / "stems", progress=prog)
+            paths = stems.separate(audio, sr, folder / "stems", progress=prog, status=status)
             tracks += list(paths.keys())
 
-        self._update(sid, state="analysing", progress=0.0)
+        stage("Analysing", state="analysing", progress=0.0)
         results = {}
         for i, name in enumerate(tracks):
             if name == "mix":
@@ -344,10 +381,11 @@ class Library:
             else:
                 data, ssr = sf.read(str(folder / "stems" / f"{name}.ogg"), dtype="float32", always_2d=True)
                 mono = to_mono_44k(data, ssr)
-            self._update(sid, message=f"Analysing {name} ({i + 1}/{len(tracks)})")
+            stage("Analysing", f"{name} ({i + 1}/{len(tracks)})")
             results[name] = analyse_track(
                 mono, folder, name,
-                progress=lambda p, i=i: self._update(sid, progress=round((i + p) / len(tracks), 3)))
+                progress=lambda p, i=i: st.update(p=(i + p) / len(tracks)))
+        st["done"] = True
         self._update(sid, state="ready", progress=1.0, message="Ready", tracks=tracks,
                      analysis={"sr": ANALYSIS_SR, "hop": HOP, "bands": NBANDS},
                      sa={k: v["sa"]["pc"] for k, v in results.items()})
