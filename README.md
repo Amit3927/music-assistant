@@ -89,35 +89,65 @@ you press it.
 ## Setup on Windows 11
 
 You need Python and this folder. No audio interface needed: the laptop's
-built-in mic works with an acoustic guitar.
+built-in mic works with an acoustic guitar. Setup uses only PowerShell
+commands, so it works with Smart App Control turned on (you don't need to turn
+it off).
 
-1. **Install Python 3.12** from <https://www.python.org/downloads/windows/>.
-   On the first screen of the installer, tick **"Add python.exe to PATH"**.
-2. **Get the code.** Either install Git and run
-   `git clone https://github.com/Amit3927/music-assistant.git`, or on the GitHub
-   page click **Code → Download ZIP** and unzip it somewhere like
-   `Documents\music-assistant`.
-3. **Run `setup_windows.bat`** (double-click it). It creates a private Python
-   environment in the `.venv` folder and installs what's needed. When it asks
-   about stem separation, answer `y` if you want reference songs split into
-   stems (about 300 MB download, needs an internet connection once).
-4. **Run `run_windows.bat`.** Your browser opens at <http://127.0.0.1:8765/>.
-   Keep the black window open while you play; close it to stop.
+1. **Install Python 3.12** from <https://www.python.org/downloads/windows/>
+   (the installer is signed, so Smart App Control allows it). On the first
+   screen, tick **"Add python.exe to PATH"**.
+2. **Get the code**, either way:
+   - **ZIP:** on the GitHub page click **Code → Download ZIP**. Before you
+     extract it, right-click the ZIP → **Properties** → tick **Unblock** at the
+     bottom → **OK**. Then extract it to `Documents\music-assistant`, so the
+     README sits directly inside that folder.
+   - **Git** (if you have it): `git clone https://github.com/Amit3927/music-assistant.git`
+     in your Documents folder. Files cloned with Git aren't marked as
+     downloaded, so there's nothing to unblock.
+3. **Open PowerShell** (Start → type "PowerShell") and paste these lines,
+   one at a time:
+
+   ```powershell
+   cd "$HOME\Documents\music-assistant"
+   Get-ChildItem -Recurse | Unblock-File
+   py -3.12 -m venv .venv
+   .\.venv\Scripts\python.exe -m pip install --upgrade pip
+   .\.venv\Scripts\python.exe -m pip install -r requirements.txt
+   ```
+
+   The `Unblock-File` line is a second safety net in case the ZIP wasn't
+   unblocked. Optional, for splitting songs into stems (about 300 MB download,
+   needs the internet once):
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m pip install -r requirements-stems.txt
+   ```
+
+4. **Start it**, every time you want to play:
+
+   ```powershell
+   cd "$HOME\Documents\music-assistant"
+   .\.venv\Scripts\python.exe -m app.main
+   ```
+
+   Your browser opens at <http://127.0.0.1:8765/>. Keep the PowerShell window
+   open while you play; close it (or press Ctrl+C) to stop.
 5. Press **Start listening**, stay quiet for a second and press **quiet room**
    so it ignores the room's hum, set **Sa** (or play for 30 seconds and press
    **find Sa**), pick a raga, and play.
 
-If you prefer the command line (Command Prompt, in the project folder):
+These commands call the environment's `python.exe` directly, so there's no
+"activate" script to run, and PowerShell's script policy doesn't matter. If
+`py` isn't found, Python wasn't added to PATH: re-run the installer, choose
+**Modify**, and tick "Add Python to environment variables".
 
-```bat
-py -3.12 -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
-.venv\Scripts\python -m pip install -r requirements-stems.txt
-.venv\Scripts\python -m app.main
-```
+The `setup_windows.bat` and `run_windows.bat` files do the same thing for
+anyone whose Windows allows them. If Smart App Control blocks them, use the
+commands above.
 
-Use `py -m pip`, or the `.venv\Scripts\python -m pip` form above, rather than a
-bare `pip`, which often isn't on the PATH on Windows.
+If Smart App Control blocks a file inside `.venv` while installing or starting
+(a message naming a `.pyd` or `.dll`), copy the message and the file name;
+that's a different fix.
 
 ### Getting a good signal from the laptop mic
 
@@ -135,11 +165,11 @@ bare `pip`, which often isn't on the PATH on Windows.
 
 - **"Couldn't open the mic"**: check the privacy setting above, close other
   apps that hold the mic (Zoom, Teams), and try another entry in the mic list.
-- **Port in use**: run `run_windows.bat --port 8800`.
+- **Port in use**: start it with `.\.venv\Scripts\python.exe -m app.main --port 8800`.
 - **A song won't load**: M4A/AAC needs ffmpeg on the PATH; otherwise convert it
   to MP3 or WAV first.
 - **Stems unavailable**: run
-  `.venv\Scripts\python -m pip install -r requirements-stems.txt`, then restart.
+  `.\.venv\Scripts\python.exe -m pip install -r requirements-stems.txt`, then restart.
 
 ## How it's built
 
@@ -148,7 +178,7 @@ bare `pip`, which often isn't on the PATH on Windows.
   `stems.py` (songs and Demucs), `main.py` (the local FastAPI server).
 - `web/` is the browser interface: plain JavaScript modules and a local copy of
   three.js (MIT license) for the 3D sculpture. No build step, no CDN.
-- Tests: `.venv\Scripts\python -m pytest` and `node tests/periodicity.test.mjs`.
+- Tests: `.\.venv\Scripts\python.exe -m pytest` and `node tests/periodicity.test.mjs`.
 
 ## Not in v0 yet
 
