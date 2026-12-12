@@ -60,24 +60,62 @@ def _ffmpeg_decode(ffmpeg: str, path: Path) -> tuple[np.ndarray, int]:
     return data, int(sr)
 
 
+def _read_big_stack(path: Path):
+    """soundfile.read on a thread with a large stack. libsndfile's MP3 decoder
+    needs more stack than a Windows thread gets by default (crash 0xC00000FD)."""
+    import soundfile as sf
+    box = {}
+
+    def run():
+        try:
+            box["v"] = sf.read(str(path), dtype="float32", always_2d=True)
+        except BaseException as e:
+            box["e"] = e
+    old = threading.stack_size()
+    threading.stack_size(256 * 1024 * 1024)
+    try:
+        t = threading.Thread(target=run, daemon=True)
+        t.start()
+    finally:
+        threading.stack_size(old)
+    t.join()
+    if "e" in box:
+        raise box["e"]
+    data, sr = box["v"]
+    return data, int(sr)
+
+
+def write_ogg(path: Path, data: np.ndarray, sr: int, block: int = 32768):
+    """Write OGG Vorbis in small blocks. One big write makes libsndfile's
+    Vorbis encoder overflow the stack on Windows (crash 0xC00000FD) for
+    anything longer than a short clip."""
+    import soundfile as sf
+    data = np.ascontiguousarray(data, dtype=np.float32)
+    ch = 1 if data.ndim == 1 else data.shape[1]
+    with sf.SoundFile(str(path), "w", samplerate=int(sr), channels=ch, format="OGG", subtype="VORBIS") as f:
+        for i in range(0, len(data), block):
+            f.write(data[i:i + block])
+
+
 def load_audio(path: Path) -> tuple[np.ndarray, int]:
     """Returns float32 (samples, channels) and the sample rate.
 
     MP3 and other compressed files go through ffmpeg when it is there: some
     MP3s crash the decoder inside libsndfile, taking the whole process down.
     """
-    import soundfile as sf
     ffmpeg = find_ffmpeg()
-    if ffmpeg and path.suffix.lower() in COMPRESSED:
+    compressed = path.suffix.lower() in COMPRESSED
+    print(f"  Decoding {path.name} with {'ffmpeg' if ffmpeg and compressed else 'libsndfile'}", flush=True)
+    if ffmpeg and compressed:
         return _ffmpeg_decode(ffmpeg, path)
     try:
-        data, sr = sf.read(str(path), dtype="float32", always_2d=True)
-        return data, int(sr)
+        return _read_big_stack(path)
     except Exception as first:
         if not ffmpeg:
             raise RuntimeError(
-                f"Couldn't read {path.suffix} directly ({first}). Use WAV, MP3, FLAC or OGG, "
-                "or install ffmpeg so other formats (m4a, aac) can be converted.") from first
+                f"Couldn't read {path.suffix} directly ({first}). Run "
+                ".venv\\Scripts\\python.exe -m pip install -r requirements.txt to add the ffmpeg decoder, "
+                "or use WAV or FLAC.") from first
         return _ffmpeg_decode(ffmpeg, path)
 
 
@@ -252,9 +290,12 @@ class Library:
                 meta = self.get(sid)
                 if meta.get("state") not in ("ready", "error"):
                     code = proc.returncode
-                    crash = code in (3221225477, -1073741819, -11, 139)
+                    crash = code in (3221225477, -1073741819, 3221225725, -1073741571, -11, 139)
                     why = "a decoder crashed" if crash else f"exit code {code}"
                     msg = f"The importer stopped while: {meta.get('message', '?')} ({why})."
+                    if meta.get("state") == "loading" and not find_ffmpeg():
+                        msg += (" The MP3 decoder is missing: close the app, run "
+                                ".venv\\Scripts\\python.exe -m pip install -r requirements.txt, start it again and reload the song.")
                     print(f"  {msg}", flush=True)
                     self._update(sid, state="error", message=msg)
                 else:
@@ -277,7 +318,8 @@ class Library:
         import soundfile as sf
         mix = audio[:, :2]
         peak = float(np.abs(mix).max()) or 1.0
-        sf.write(str(folder / "mix.ogg"), mix / max(1.0, peak), sr, format="OGG", subtype="VORBIS")
+        self._update(sid, message="Saving the mix")
+        write_ogg(folder / "mix.ogg", mix / max(1.0, peak), sr)
         self._update(sid, duration=round(duration, 2), sr=sr)
 
         tracks = ["mix"]

@@ -24,7 +24,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-12 build 15"
+VERSION = "2026-12-12 build 16"
 app = FastAPI(title="Music Assistant")
 
 
@@ -142,7 +142,8 @@ def sessions():
 
 @app.get("/api/library")
 def lib_list():
-    return {"songs": library.list(), "stems_available": stems.available()}
+    from .library import find_ffmpeg
+    return {"songs": library.list(), "stems_available": stems.available(), "ffmpeg": bool(find_ffmpeg())}
 
 
 @app.post("/api/library")

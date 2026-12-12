@@ -71,6 +71,7 @@ def separate(audio: np.ndarray, sr: int, out_dir: Path,
         peak = float(np.abs(data).max())
         if peak > 1.0:
             data = data / peak
-        sf.write(str(p), data, msr, format="OGG", subtype="VORBIS")
+        from .library import write_ogg
+        write_ogg(p, data, msr)
         paths[name] = p
     return paths

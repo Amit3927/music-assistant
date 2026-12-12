@@ -70,6 +70,7 @@ export class SongPanel {
     this.list = j.songs;
     const note = $('.stem-note', this.root);
     const chk = $('.want-stems', this.root);
+    if (j.ffmpeg === false) note.textContent = 'MP3/M4A decoder missing: close the app, run .venv\\Scripts\\python.exe -m pip install -r requirements.txt, then start it again. WAV and FLAC work now.';
     if (!j.stems_available) {
       chk.checked = false; chk.disabled = true;
       note.textContent = 'Stems need the optional Demucs install (see README). Songs still load as a full mix.';
