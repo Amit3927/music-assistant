@@ -209,6 +209,7 @@ it opened, or the reason it couldn't open one.
   `stems.py` (songs and Demucs), `main.py` (the local FastAPI server).
 - `web/` is the browser interface: plain JavaScript modules and a local copy of
   three.js (MIT license) for the 3D sculpture. No build step, no CDN.
+- Live-audio diagnosis (app closed): `.\.venv\Scripts\python.exe -m app.diagnose 5` with your input number.
 - Tests: `.\.venv\Scripts\python.exe -m pytest`, `node tests/periodicity.test.mjs` and `node tests/chords.test.mjs`.
 
 ## Not in v0 yet
