@@ -32,16 +32,17 @@ input[type=range] { width: 90px; }
 .seg button.on { background: #1f3e3a; color: #fff; }
 
 main {
-  display: grid; gap: 8px; padding: 8px; height: calc(100% - 52px);
+  display: grid; gap: 8px; padding: 8px 8px 30px;
   grid-template-columns: 1.6fr 1fr 1fr;
-  grid-template-rows: 1fr 1fr 1.25fr;
+  grid-template-rows: 330px 470px 560px 280px;
   grid-template-areas:
-    "spec  spec   now"
-    "trail mandala overtones"
-    "rhythm rhythm guide";
+    "spec  spec    now"
+    "trail mandala mandala"
+    "rhythm rhythm rhythm"
+    "overtones overtones guide";
 }
 .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow: hidden; }
-.panel canvas, #rhythm3d { flex: 1; width: 100%; min-height: 0; display: block; }
+.panel canvas, #rhythm3d, #shape3d { flex: 1; width: 100%; min-height: 0; display: block; }
 .panel-head { display: flex; gap: 10px; align-items: center; padding: 5px 8px; border-bottom: 1px solid var(--line); font-size: 12px; white-space: nowrap; overflow: hidden; }
 .panel-head > span:first-child { font-weight: 600; color: #fff; }
 .spec { grid-area: spec; } .now { grid-area: now; } .trail { grid-area: trail; } .mandala { grid-area: mandala; }
@@ -85,8 +86,8 @@ main {
 .status { position: fixed; bottom: 4px; left: 12px; font-size: 11px; pointer-events: none; }
 
 @media (max-width: 1100px) {
-  main { grid-template-columns: 1fr 1fr; grid-template-rows: repeat(5, minmax(220px, 1fr)); height: auto;
-    grid-template-areas: "spec spec" "now trail" "mandala overtones" "rhythm rhythm" "guide guide"; }
+  main { grid-template-columns: 1fr 1fr; grid-template-rows: 330px 260px 420px 470px 560px 280px;
+    grid-template-areas: "spec spec" "now now" "trail trail" "mandala mandala" "rhythm rhythm" "overtones guide"; }
 }
 
 .chord { text-align: center; border-top: 1px solid var(--line); padding-top: 8px; width: 90%; }
@@ -139,3 +140,60 @@ body.fb-mode main, body.fb-mode header { cursor: crosshair; }
 .tn-needle.idle { opacity: .25; }
 .tn-scale { position: absolute; bottom: 0; left: 0; right: 0; display: flex; justify-content: space-between; font-size: 10px; color: var(--muted); padding: 0 2px; }
 .tn-read { text-align: center; font-size: 12px; min-height: 16px; }
+
+/* big start/stop */
+.btn.big { font-size: 16px; font-weight: 600; padding: 9px 22px; border-radius: 24px; min-width: 190px; letter-spacing: .02em; }
+.btn.primary.big { background: #17564f; border-color: #2a9a8c; color: #fff; box-shadow: 0 0 0 1px #0003, 0 4px 14px #0008; }
+.btn.primary.big:hover { background: #1d6b62; }
+.btn.primary.big.on { background: #6a1d2c; border-color: #c24159; }
+.btn.primary.big.on:hover { background: #82243a; }
+
+/* panels that grow to fill the window */
+.panel .expand { margin-left: auto; }
+.panel.max { position: fixed; inset: 96px 10px 10px 10px; z-index: 25; box-shadow: 0 10px 60px #000e; }
+body.has-max { overflow: hidden; }
+
+/* spectrogram history bar */
+.spec-bar { display: flex; gap: 10px; align-items: center; padding: 3px 8px; border-top: 1px solid var(--line); }
+.spec-bar input { flex: 1; width: auto; }
+
+/* swara wheel */
+.wheel-body { flex: 1; display: flex; min-height: 0; }
+.wheel-body canvas { flex: 1.25; min-width: 0; }
+.wheel-side { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 10px 14px; min-width: 0; }
+.wheel-side .chord { border-top: 0; width: 100%; text-align: left; padding-top: 0; }
+.wheel-side .chord-name { font-size: 52px; }
+.wheel-now { font-size: 13px; color: var(--muted); }
+.wheel-now b { color: #fff; font-weight: 500; font-size: 22px; }
+.wheel-track { border-top: 1px solid var(--line); padding: 4px 8px; display: flex; flex-direction: column; gap: 3px; }
+.track-row { display: flex; gap: 8px; align-items: center; min-width: 0; }
+.track-label { width: 44px; font-size: 11px; color: var(--muted); flex: none; }
+.track-chips { display: flex; gap: 4px; overflow-x: auto; flex: 1; scrollbar-width: thin; min-height: 26px; align-items: center; }
+.chip { flex: none; padding: 2px 7px; border-radius: 10px; border: 1px solid #26263c; font-size: 12px; white-space: nowrap; background: #10101c; }
+.chip small { color: var(--muted); margin-left: 4px; font-size: 10px; }
+.chip.chip-chord { border-color: #7a6532; color: #ffd98a; }
+.chip.in { border-color: #1f6b63; color: #bff5ee; }
+.chip.out { border-color: #7a2a3a; color: #ffb3bd; }
+.chip.new { animation: pop .6s ease-out; }
+@keyframes pop { from { background: #ffd16655; } to { background: #10101c; } }
+
+/* raga chooser */
+.ragas { width: min(760px, calc(100vw - 20px)); top: 92px; max-height: calc(100% - 104px); }
+#raga-chooser { padding: 8px 10px; display: flex; flex-direction: column; gap: 10px; }
+.rc-fit { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rc-thaat { border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; }
+.rc-thaat-head { display: flex; gap: 10px; align-items: baseline; }
+.rc-thaat-head b { color: #fff; font-size: 14px; }
+.rc-link { font-size: 11px; color: #c9a86a; text-align: center; margin: -4px 0; }
+.rc-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; margin-top: 6px; }
+.rc-card { border: 1px solid #26263c; border-radius: 6px; padding: 6px; cursor: pointer; background: #0e0e19; }
+.rc-card:hover { border-color: var(--teal); }
+.rc-card.on { border-color: var(--teal); background: #12302c; }
+.rc-name { color: #fff; font-weight: 600; display: flex; justify-content: space-between; gap: 6px; }
+.rc-strip { display: grid; grid-template-columns: repeat(12, 1fr); gap: 2px; margin: 5px 0; }
+.rc-strip span { font-size: 9.5px; text-align: center; padding: 2px 0; border-radius: 3px; background: #2a1218; color: #ff8a98aa; }
+.rc-strip span.in { background: #17463f; color: #dffaf6; }
+.rc-strip span.sa { background: #3a3a50; color: #fff; }
+.rc-info { font-size: 11px; color: var(--muted); line-height: 1.35; }
+.rc-info b { color: #cfcfe0; font-weight: 500; }
+.panel-head .readout + .expand { margin-left: 6px; }

@@ -1,10 +1,12 @@
 import { connectLive, reconnectLive, loadBands, subscribe, onError, stats } from './bus.js';
-import { state, RAGAS, TAALS, WESTERN, setRaga, settingsChanged } from './music.js';
+import { state, RAGAS, TAALS, WESTERN, setRaga, settingsChanged, onSettings } from './music.js';
 import './notes.js';
 import { Spectrogram } from './spectrogram.js';
 import { RagaTrail } from './trail.js';
 import { Overtones } from './overtones.js';
-import { Mandala } from './mandala.js';
+import { Mandala, Track } from './mandala.js';
+import { SongShape } from './shape3d.js';
+import { RagaChooser } from './ragas.js';
 import { RhythmSculpture } from './rhythm3d.js';
 import { Guide } from './guide.js';
 import { SongPanel } from './song.js';
@@ -27,7 +29,8 @@ const hideBanner = () => $('banner').classList.add('hidden');
 // ---- settings, remembered in this browser only ----
 const saved = JSON.parse(localStorage.getItem('ma-settings') || '{}');
 Object.assign(state, { saPc: saved.saPc ?? 2, saOctave: saved.saOctave ?? 3, names: saved.names ?? 'swara', reference: saved.reference ?? 'pure', tolerance: saved.tolerance ?? 25 });
-const persist = () => localStorage.setItem('ma-settings', JSON.stringify({ saPc: state.saPc, saOctave: state.saOctave, names: state.names, reference: state.reference, tolerance: state.tolerance, raga: state.raga, custom: [...state.allowed], device: $('device').value, chords: $('chords-on').checked }));
+const persist = () => localStorage.setItem('ma-settings', JSON.stringify({ saPc: state.saPc, saOctave: state.saOctave, names: state.names, reference: state.reference, tolerance: state.tolerance, raga: state.raga, custom: [...state.allowed], device: $('device').value, wheelChords: $('chords-on').checked, wheelMode: wheelMode }));
+let wheelMode = saved.wheelMode || 'live';
 
 onError(msg => {
   const short = msg.split('\n').slice(0, 3).join(' ← ').replace(/http:\/\/127\.0\.0\.1:\d+\//g, '');
@@ -40,18 +43,28 @@ async function init() {
   document.querySelector('.brand').insertAdjacentHTML('beforeend', ` <span class="muted small">${st.version}</span>`);
   await loadBands(48000);
 
-  const spec = new Spectrogram($('spec'), $('spec-readout'));
+  const spec = new Spectrogram($('spec'), $('spec-readout'), { live: $('spec-live'), take: $('spec-take'), all: $('spec-all'), clear: $('spec-clear'), scrub: $('spec-scrub'), info: $('spec-info') });
   spec.setRange(60, 5000);
   const trail = new RagaTrail($('trail'), { swara: $('now-swara'), detail: $('now-detail'), needle: $('needle') });
   const ot = new Overtones($('ot'));
   const mandala = new Mandala($('mandala'), () => { $('raga').value = 'Custom'; persist(); });
   const sculpture = new RhythmSculpture($('rhythm3d'), $('rlegend'));
   const guide = new Guide($('guide-feed'), sculpture);
-  const chords = new ChordView($('chord'));
+  const track = new Track($('track-chords'), $('track-notes'));
+  mandala.nowEl = $('wheel-now');
+  let shape = null;
+  const chords = new ChordView($('chord'), c => { mandala.setChord(c); if (c && c.src === 'you') { track.addChord(c); shape && shape.addChord(c); } });
   const views = [spec, trail, ot];
-  $('chords-on').checked = !!saved.chords;
-  chords.setEnabled(!!saved.chords);
+  const chordsOn = saved.wheelChords ?? true;
+  $('chords-on').checked = chordsOn;
+  chords.setEnabled(chordsOn);
   $('chords-on').onchange = e => { chords.setEnabled(e.target.checked); persist(); };
+  const syncWheelMode = () => {
+    $('wheel-mode').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === wheelMode));
+    chords.mode = wheelMode; mandala.setMode(wheelMode);
+  };
+  $('wheel-mode').onclick = e => { if (!e.target.dataset.v) return; wheelMode = e.target.dataset.v; syncWheelMode(); persist(); };
+  syncWheelMode();
 
   // ---- Sa, raga, names ----
   WESTERN.forEach((n, i) => $('sa').add(new Option(n, i)));
@@ -64,6 +77,12 @@ async function init() {
   $('sa').onchange = e => { state.saPc = +e.target.value; settingsChanged(); persist(); };
   $('octave').onchange = e => { state.saOctave = +e.target.value; settingsChanged(); persist(); };
   $('raga').onchange = e => { if (e.target.value !== 'Custom') setRaga(e.target.value); else { state.raga = 'Custom'; settingsChanged(); } persist(); };
+  // raga chooser
+  const chooser = new RagaChooser($('raga-chooser'), name => { setRaga(name); $('raga').value = name; persist(); });
+  $('raga-open').onclick = () => { const h = $('ragas').classList.toggle('hidden'); if (!h) chooser.render(); };
+  $('ragas-close').onclick = () => $('ragas').classList.add('hidden');
+  const showRaga = () => { $('trail-raga').textContent = `${state.raga} · ${[...state.allowed].sort((a, b) => a - b).length} notes allowed · lanes blink when you hit them`; };
+  onSettings(showRaga); showRaga();
   const seg = (id, key) => {
     const el = $(id);
     const sync = () => el.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === state[key]));
@@ -75,7 +94,7 @@ async function init() {
   $('tol').value = state.tolerance; $('tolv').textContent = state.tolerance + '¢';
   $('tol').oninput = e => { state.tolerance = +e.target.value; $('tolv').textContent = state.tolerance + '¢'; settingsChanged(); persist(); };
   $('range').onchange = e => { const [a, b] = e.target.value.split(',').map(Number); spec.setRange(a, b); };
-  $('wheel-reset').onclick = () => mandala.reset();
+  $('wheel-reset').onclick = () => { mandala.reset(); track.clear(); };
 
   // find Sa from the last 30 s of your playing
   const pitchLog = [];
@@ -146,7 +165,12 @@ async function init() {
   $('gate').value = st.gate;
   $('gate').onchange = e => api('/api/gate', { db: +e.target.value });
 
-  const setListenBtn = () => { $('listen').textContent = listening ? 'Stop listening' : 'Start listening'; $('listen').classList.toggle('on', listening); };
+  const setListenBtn = () => { $('listen').textContent = listening ? '■ Stop listening' : '▶ Start listening'; $('listen').classList.toggle('on', listening); };
+  window.addEventListener('keydown', e => {
+    if (e.key !== 'Enter' || e.repeat || (e.target && ['INPUT', 'SELECT', 'TEXTAREA', 'BUTTON'].includes(e.target.tagName))) return;
+    if (document.body.classList.contains('fb-mode')) return;
+    e.preventDefault(); $('listen').click();
+  });
   async function startListening() {
     try {
       const dv = $('device').value;
@@ -161,7 +185,8 @@ async function init() {
   async function stopListening() {
     await api('/api/listen/stop', {});
     listening = false; setListenBtn(); setRecording(false);
-    status('Stopped.');
+    spec.showLastTake();
+    status('Stopped. The spectrogram now shows your whole take: wheel to zoom, drag to move, "live" to go back.');
   }
   $('listen').onclick = () => (listening ? stopListening() : startListening());
   setListenBtn();
@@ -216,10 +241,36 @@ async function init() {
   // ---- songs ----
   $('songs-toggle').onclick = () => $('songs').classList.toggle('hidden');
   $('songs-close').onclick = () => $('songs').classList.add('hidden');
-  new SongPanel($('song-panel'), {
-    onActive: on => { chords.setSongActive(on); spec.showSong = on; ot.showSong = on; mandala.showSong = on; spec.dirty = true; },
+  const songPanel = new SongPanel($('song-panel'), {
+    onActive: on => { chords.setSongActive(on); spec.showSong = on; ot.showSong = on; mandala.showSong = on; spec.dirty = true; shape && shape.songLoaded(); },
     onSuggestSa: pc => { state.saPc = pc; $('sa').value = pc; settingsChanged(); persist(); },
   });
+
+  // ---- song shape (3D) and the cycle tower share one panel ----
+  shape = new SongShape($('shape3d'), $('shape-legend'), songPanel);
+  const rkind = $('rkind');
+  rkind.onclick = e => {
+    const v = e.target.dataset.v; if (!v) return;
+    rkind.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target));
+    const cyc = v === 'cycle';
+    $('shape3d').classList.toggle('hidden', cyc); $('shape-legend').classList.toggle('hidden', cyc);
+    $('rhythm3d').classList.toggle('hidden', !cyc); $('rlegend').classList.toggle('hidden', !cyc);
+    document.querySelector('.shape-ctl').classList.toggle('hidden', cyc); document.querySelector('.cycle-ctl').classList.toggle('hidden', !cyc);
+    window.dispatchEvent(new Event('resize'));
+  };
+  const ssrc = $('shape-src');
+  ssrc.onclick = e => { const v = e.target.dataset.v; if (!v) return; ssrc.querySelectorAll('button').forEach(b => b.classList.toggle('on', b === e.target)); shape.setMode(v); };
+  $('shape-fit').onclick = () => shape.fit();
+  $('shape-clear').onclick = () => shape.clear();
+
+  // ---- every panel can grow to fill the window ----
+  for (const p of document.querySelectorAll('main .panel')) {
+    const b = document.createElement('button');
+    b.className = 'btn small expand'; b.textContent = '⤢'; b.title = 'make this panel fill the window (Esc to go back)';
+    b.onclick = () => { const on = !p.classList.contains('max'); document.querySelectorAll('.panel.max').forEach(x => x.classList.remove('max')); p.classList.toggle('max', on); document.body.classList.toggle('has-max', on); b.textContent = on ? '✕' : '⤢'; };
+    p.querySelector('.panel-head').appendChild(b);
+  }
+  window.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.panel.max').forEach(x => { x.classList.remove('max'); x.querySelector('.expand').textContent = '⤢'; }); document.body.classList.remove('has-max'); } });
 
   // ---- tuner and feedback ----
   new Tuner($('tuner-panel'));

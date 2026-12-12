@@ -211,6 +211,12 @@ it opened, or the reason it couldn't open one.
   three.js (MIT license) for the 3D sculpture. No build step, no CDN.
 - Live-audio diagnosis (app closed): `.\.venv\Scripts\python.exe -m app.diagnose 5` with your input number.
 - App-path check (app closed): `.\.venv\Scripts\python.exe -m app.diagnose live 5` runs the exact mic helper the app uses for 30 s and prints each channel's level every second, so you can see whether the mic goes silent or stops on its own.
+- **Start/stop**: the big button at the top, or press Enter.
+- **Spectrogram history**: keeps the last 20 minutes. When you stop, it shows your whole take. Mouse wheel zooms in time, drag moves, double-click (or "live") goes back to live. Hover to read frequency, swara, how long ago and what you were playing.
+- **Swara wheel**: shows what sounds now, the chord you strum as a gold shape with its name beside the wheel, and a running track of your chords and notes. "live" clears on silence, "hold" keeps the last chord.
+- **Raga chooser** ("choose raga" on the raga map): every raga grouped by thaat, thaats in a chain that changes one note at a time, each raga's allowed and off-limits notes, up/down movement, strongest notes and time of day, plus the ragas that fit your last minute of playing.
+- **Song shape**: a 3D picture with one fixed layout for everything: time left to right, swara as height, layers in depth (you, vocals, guitar, piano, bass, other, drums, mix). Chords ride on top, beats and sam on the floor, and lines join layers sounding the same note or a fifth apart. "reference song" draws a whole song from Songs; your playing lands on the same clock while it plays. The old cycle tower is under "cycle".
+- **⤢** on any panel makes it fill the window (Esc to go back).
 - **Tuner**: the Tuner button opens a guitar tuner (standard, drop, open and lowered tunings, A4 reference adjustable). It finds the nearest string, or click a string to tune only that one.
 - **Feedback mode**: click "feedback", then click any part of the app and write the change you want (Ctrl+V pastes a screenshot). Notes are saved in `data\feedback\requests.md`; send that file to Claude or use "copy all".
 - WASAPI inputs open in exclusive mode first, which takes the sound straight from the driver and skips Windows voice effects (noise suppression, Voice Clarity) that fade a sustained guitar out. Other apps cannot use the mic while the app listens this way. The status line shows "exclusive mode" or "shared mode".

@@ -13,6 +13,7 @@ export class RagaTrail {
     this.pts = [];
     this.range = [-500, 1900];
     this.frozen = false;
+    this.flash = new Map();     // lane "octave:idx" -> brightness, blinks when you hit it
     subscribe(f => this.push(f));
     onSettings(() => {});
     new ResizeObserver(() => this.resize()).observe(canvas);
@@ -32,6 +33,10 @@ export class RagaTrail {
     if (f.f0 > 0 && f.conf > 0.75) {
       const c = centsFromSa(f.f0);
       this.pts.push({ ts, c, rms: f.rms, src: f.src });
+      if (f.src === 'you') {
+        const n = nearest(c);
+        if (Math.abs(n.bend) <= Math.max(state.tolerance, 30)) this.flash.set(n.octave + ':' + n.idx, Math.min(1, 0.5 + (f.rms + 60) / 40));
+      }
       if (f.src === (this.focus || 'you')) this.updateNow(f, c);
     } else {
       this.pts.push({ ts, c: null, src: f.src });
@@ -98,6 +103,49 @@ export class RagaTrail {
           }
         }
       }
+    }
+
+    // lanes you are hitting blink
+    for (const [key, v] of this.flash) {
+      if (v < 0.03) { this.flash.delete(key); continue; }
+      const [oct, i] = key.split(':').map(Number);
+      const y = yOf(oct * 1200 + swaraCents(i));
+      const inside = state.allowed.has(i);
+      const band = Math.max(tolPx, 5 * dpr);
+      ctx.fillStyle = inside ? `rgba(71,209,195,${0.22 * v})` : `rgba(255,77,99,${0.3 * v})`;
+      ctx.fillRect(0, y - band, W, band * 2);
+      const g = ctx.createRadialGradient(W - 10 * dpr, y, 0, W - 10 * dpr, y, 26 * dpr);
+      g.addColorStop(0, inside ? `rgba(160,255,240,${v})` : `rgba(255,150,160,${v})`); g.addColorStop(1, 'rgba(0,0,0,0)');
+      ctx.fillStyle = g; ctx.fillRect(W - 40 * dpr, y - 26 * dpr, 40 * dpr, 52 * dpr);
+      ctx.fillStyle = inside ? `rgba(220,255,250,${0.4 + 0.6 * v})` : `rgba(255,200,205,${0.4 + 0.6 * v})`;
+      ctx.font = `bold ${13 * dpr}px system-ui`;
+      ctx.fillText(label(i, oct), 6 * dpr, y + 4 * dpr);
+      ctx.font = `${11 * dpr}px system-ui`;
+      if (!this.frozen) this.flash.set(key, v * 0.93);
+    }
+
+    // held notes become blocks on their lane
+    for (const src of ['song', 'you']) {
+      let run = null;
+      const flush = () => {
+        if (!run || run.x1 - run.x0 < 2 * dpr) { run = null; return; }
+        const y = yOf(run.oct * 1200 + swaraCents(run.idx));
+        const hh = Math.max(tolPx * 1.6, 6 * dpr);
+        const a = Math.max(0.25, Math.min(0.75, (run.rms + 60) / 50));
+        ctx.fillStyle = run.inRaga ? (src === 'you' ? `rgba(71,209,195,${a})` : `rgba(111,182,255,${a})`) : `rgba(255,77,99,${a})`;
+        ctx.beginPath(); ctx.roundRect ? ctx.roundRect(run.x0, y - hh / 2, run.x1 - run.x0, hh, 3 * dpr) : ctx.rect(run.x0, y - hh / 2, run.x1 - run.x0, hh); ctx.fill();
+        run = null;
+      };
+      for (const p of this.pts) {
+        if (p.src !== src) continue;
+        const x = W - (tnow - p.ts) / SPAN_MS * W;
+        if (p.c == null) { flush(); continue; }
+        const n = nearest(p.c);
+        if (Math.abs(n.bend) > Math.max(state.tolerance, 30)) { flush(); continue; }
+        if (run && run.idx === n.idx && run.oct === n.octave && p.ts - run.ts < 120) { run.x1 = x; run.ts = p.ts; run.rms = Math.max(run.rms, p.rms); }
+        else { flush(); run = { idx: n.idx, oct: n.octave, inRaga: n.inRaga, x0: x, x1: x, ts: p.ts, rms: p.rms }; }
+      }
+      flush();
     }
 
     // trails

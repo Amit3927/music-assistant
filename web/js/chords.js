@@ -85,8 +85,10 @@ export function matchChord(chroma, bass = null, n = 4) {
 }
 
 export class ChordView {
-  constructor(el) {
+  constructor(el, onChord = () => {}) {
     this.el = el;
+    this.onChord = onChord;
+    this.mode = 'live';          // 'live' clears on silence, 'hold' keeps the last chord
     this.enabled = false;
     this.focus = 'you';
     this.avg = new Array(12).fill(0);
@@ -116,15 +118,14 @@ export class ChordView {
 
   setEnabled(on) {
     this.enabled = on;
-    this.el.classList.toggle('hidden', !on);
-    if (!on) { this.shown = null; this.el.innerHTML = ''; }
+    if (!on) { this.shown = null; this.el.innerHTML = '<div class="chord-notes muted">Tick "chords" above to name the chord you strum.</div>'; this.onChord(null); }
     else this.render(null);
   }
 
   push(f) {
     if (!this.enabled || f.src !== this.focus) return;
     if (!f.chroma) {
-      if (++this.silent > 25 && this.shown) { this.shown = null; this.render(null); }
+      if (++this.silent > 25 && this.shown && this.mode === 'live') { this.shown = null; this.render(null); this.onChord(null); }
       return;
     }
     this.silent = 0;
@@ -137,7 +138,7 @@ export class ChordView {
     const key = m[0].name + (m[0].slash || '');
     if (this.candidate && this.candidate.key === key) this.candidate.n++;
     else this.candidate = { key, n: 1 };
-    if (this.candidate.n >= 4 && (!this.shown || this.shown.key !== key)) { this.shown = { key }; this.render(m); }
+    if (this.candidate.n >= 4 && (!this.shown || this.shown.key !== key)) { this.shown = { key }; this.render(m); this.onChord({ ...m[0], src: this.focus }); }
     else if (this.shown && this.shown.key === key) this.lastMatch = m;
   }
 
