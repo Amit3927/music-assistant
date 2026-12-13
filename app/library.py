@@ -393,6 +393,15 @@ class Library:
             results[name] = analyse_track(
                 mono, folder, name,
                 progress=lambda p, i=i: st.update(p=(i + p) / len(tracks)))
+        # the pattern (beats, cycles, kit) too, so opening the song later is quick
+        stage("Working out the pattern", state="analysing", progress=1.0)
+        try:
+            from . import pattern
+            m = self.get(sid)
+            m.update(tracks=tracks, analysis={"sr": ANALYSIS_SR, "hop": HOP, "bands": NBANDS})
+            pattern.analyse_song(folder, m)
+        except Exception:
+            traceback.print_exc()           # the song still opens; the pattern is worked out on first look
         st["done"] = True
         self._update(sid, state="ready", progress=1.0, message="Ready", tracks=tracks,
                      analysis={"sr": ANALYSIS_SR, "hop": HOP, "bands": NBANDS},

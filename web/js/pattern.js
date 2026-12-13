@@ -17,6 +17,7 @@ import { stepName } from './track.js';
 import {
   LANE_COLORS, LAYER_COLORS, scaleBeats, makeGrid, applyFixes, cycleSummaries, sections, groupsFor, withSteps,
 } from './pattern-model.js';
+import { drawDissect, dissectInfo } from './dissect.js';
 
 const $ = (sel, el) => el.querySelector(sel);
 const MARK_COLORS = ['#ffd166', '#47d1c3', '#ff5d73', '#6fb6ff', '#c58cff', '#9be564'];
@@ -37,7 +38,8 @@ export class PatternView {
     this.songs = songPanel;
     this.src = 'song';
     this.view = 'cycle';
-    this.stackLayer = 'kit';
+    this.focus = 'all';          // 'all' or one track's name
+    this.liveFrames = [];        // your playing, for the dissect view
     this.data = { song: null, live: null };
     this.user = { song: null, live: null };
     this.sel = 0;               // first cycle shown in the grid
@@ -49,7 +51,16 @@ export class PatternView {
     this.liveWin = 180;
     this.hold = false;
     this.render();
-    subscribe(f => { if (f.src === 'you') this.liveT = f.t; });
+    subscribe(f => {
+      if (f.src !== 'you') return;
+      this.liveT = f.t;
+      // your playing, for the dissect view (10 minutes)
+      const ot = new Float32Array(8);
+      for (const [k, db] of f.ot || []) if (k <= 8) ot[k - 1] = Math.max(0, Math.min(1, (db + 100) / 100));
+      this.liveFrames.push({ t: f.t, f0: f.f0, conf: f.conf, rms: f.rms, ot, onset: f.onset });
+      if (this.liveFrames.length > 30000) this.liveFrames.splice(0, 3000);
+      if (this.liveFrames.length > 1 && f.t < this.liveFrames[this.liveFrames.length - 2].t) this.liveFrames = [this.liveFrames[this.liveFrames.length - 1]];
+    });
     onSettings(() => { this.dirty = true; });
     setInterval(() => this.pollLive(), 3000);
     animate(() => this.tick());
@@ -60,7 +71,8 @@ export class PatternView {
     this.root.innerHTML = `
       <div class="panel-head"><span>Pattern</span>
         <div class="seg pat-src"><button data-v="song" title="the song open in Songs">reference song</button><button data-v="live" title="the last minutes of your playing">you, live</button></div>
-        <div class="seg pat-view"><button data-v="cycle" title="one or more cycles, every layer">cycle</button><button data-v="stack" title="one layer, every cycle under the one before">stacked</button><button data-v="tunnel" title="3D: each cycle a ring, the rings run into depth">tunnel</button><button data-v="kit" title="3D: the kit from the stool, lighting up as it's played">kit</button></div>
+        <div class="seg pat-view"><button data-v="cycle" title="one or more cycles, every layer">cycle</button><button data-v="stack" title="one layer, every cycle under the one before">stacked</button><button data-v="tunnel" title="3D: each cycle a ring, the rings run into depth">tunnel</button><button data-v="kit" title="3D: the kit from the stool, lighting up as it's played">kit</button><button data-v="dissect" title="every track on one time axis: pitch line, notes and steps, hit timing, overtones, loudness, and how the tracks line up">dissect</button></div>
+        <span class="pat-focus-w" title="look at every track together, or one at a time">tracks <span class="seg pat-focus"></span></span>
         <span class="pat-title muted"></span>
       </div>
       <div class="pat-ctl">
@@ -69,7 +81,8 @@ export class PatternView {
         <span class="pat-pair" title="the beat the analyser found may be twice or half the one you feel"><button class="btn small mul-h">beats ½</button><button class="btn small mul-d">beats ×2</button></span>
         <label title="steps per matra">split <span class="seg pat-sub"><button data-v="1">1</button><button data-v="2">2</button><button data-v="3">3</button><button data-v="4">4</button></span></label>
         <label class="pat-showw" title="cycles side by side">show <span class="seg pat-show"><button data-v="1">1</button><button data-v="2">2</button><button data-v="4">4</button></span></label>
-        <select class="pat-layer hidden" title="which layer to stack"></select>
+        <span class="pat-dis hidden"><button class="btn small dis-loop" title="loop what's on screen">⟲ loop this</button>
+          <label title="slower, same pitch">speed <span class="seg pat-speed"><button data-v="0.5">50%</button><button data-v="0.75">75%</button><button data-v="1">100%</button></span></label></span>
         <button class="btn small pat-follow" title="the grid follows the music">follow</button>
         <span class="pat-pair"><button class="btn small prev" title="earlier cycle">◀</button><button class="btn small next" title="later cycle">▶</button></span>
         <span class="pat-live hidden"><select class="pat-win" title="how much of your playing to analyse"><option value="60">last 1 min</option><option value="180" selected>last 3 min</option><option value="600">last 10 min</option></select>
@@ -99,9 +112,11 @@ export class PatternView {
     $('.mul-h', r).onclick = () => this.setMul(0.5);
     $('.mul-d', r).onclick = () => this.setMul(2);
     $('.pat-follow', r).onclick = () => { this.follow = !this.follow; this.syncButtons(); };
-    $('.prev', r).onclick = () => { this.follow = false; this.sel = Math.max(0, this.sel - 1); this.syncButtons(); this.dirty = true; };
-    $('.next', r).onclick = () => { this.follow = false; this.sel = Math.min((this.model?.grid.cycles.length || 1) - 1, this.sel + 1); this.syncButtons(); this.dirty = true; };
-    $('.pat-layer', r).onchange = e => { this.stackLayer = e.target.value; this.dirty = true; };
+    $('.prev', r).onclick = () => { this.follow = false; this.disWin = null; this.sel = Math.max(0, this.sel - 1); this.syncButtons(); this.dirty = true; };
+    $('.next', r).onclick = () => { this.follow = false; this.disWin = null; this.sel = Math.min((this.model?.grid.cycles.length || 1) - 1, this.sel + 1); this.syncButtons(); this.dirty = true; };
+    $('.dis-loop', r).onclick = () => { const w = this.window(); if (w) this.loop(w.t0, w.t1); };
+    $('.pat-speed', r).onclick = e => { const v = e.target.dataset.v; if (v) this.setSpeed(+v); };
+    $('.pat-focus', r).onclick = e => { const v = e.target.dataset.v; if (v) { this.focus = v; this.syncButtons(); this.dirty = true; } };
     $('.pat-win', r).onchange = e => { this.liveWin = +e.target.value; this.pollLive(true); };
     $('.pat-hold', r).onclick = () => { this.hold = !this.hold; this.syncButtons(); };
     $('.pat-clear', r).onclick = async () => { await fetch('/api/pattern/live/clear', { method: 'POST' }); this.data.live = null; this.rebuild(); };
@@ -129,8 +144,11 @@ export class PatternView {
     $('.pat-follow', r).classList.toggle('on', this.follow);
     $('.pat-hold', r).classList.toggle('on', this.hold);
     $('.pat-live', r).classList.toggle('hidden', this.src !== 'live');
-    $('.pat-layer', r).classList.toggle('hidden', this.view !== 'stack');
-    $('.pat-showw', r).classList.toggle('hidden', this.view !== 'cycle');
+    r.querySelectorAll('.pat-focus button').forEach(b => b.classList.toggle('on', b.dataset.v === this.focus));
+    $('.pat-focus-w', r).classList.toggle('hidden', this.view === 'tunnel' || this.view === 'kit');
+    $('.pat-dis', r).classList.toggle('hidden', this.view !== 'dissect');
+    r.querySelectorAll('.pat-speed button').forEach(b => b.classList.toggle('on', +b.dataset.v === (this.speed || 1)));
+    $('.pat-showw', r).classList.toggle('hidden', this.view !== 'cycle' && this.view !== 'dissect');
     this.grid.classList.toggle('hidden', this.is3d());
     $('.pat-3d', r).classList.toggle('hidden', !this.is3d());
     if (this.p3d && this.is3d() && this.p3d.mode !== this.view) this.p3d.setMode(this.view);
@@ -141,7 +159,7 @@ export class PatternView {
   async ensure3d() {
     if (this.p3d || this.loading3d) return;
     this.loading3d = true;
-    const { Pattern3D } = await import('./pattern3d.js?v=20');
+    const { Pattern3D } = await import('./pattern3d.js?v=21');
     this.p3d = new Pattern3D($('.pat-3d', this.root), this);
     this.p3d.setModel(this.model);
     this.p3d.setMode(this.view);
@@ -216,9 +234,10 @@ export class PatternView {
     this.data.song = null; this.user.song = null; this.sel = 0; this.scroll = 0;
     this.rebuild();
     if (!id) return;
-    this.info('Working out the pattern of this song…');
+    const t0 = performance.now();
+    const clockT = setInterval(() => this.info(`Working out the pattern of this song… ${Math.round((performance.now() - t0) / 1000)} s (only the first time; it's saved after)`), 500);
     try {
-      const r = await fetch(`/api/library/${id}/pattern`);
+      const r = await fetch(`/api/library/${id}/pattern`).finally(() => clearInterval(clockT));
       const j = await r.json();
       if (!r.ok) throw new Error(j.detail || r.statusText);
       if (this.songs.song?.id !== id) return;
@@ -268,14 +287,15 @@ export class PatternView {
     const sums = cycleSummaries(grid, hits, d.notes, d.texture, lanes, pitched, d.beats);
     const sect = sections(sums, pitched);
     const taal = c.taal && TAALS[c.taal] ? TAALS[c.taal] : null;
-    this.model = { d, grid, hits, notes, pitched, fxLayers, lanes, sums, sect, autoL, taal, vib: groupsFor(L, taal) };
+    const activeLanes = d.lanes.filter(l => hits.some(h => h.lane === l.id));
+    this.model = { d, grid, hits, notes, pitched, fxLayers, lanes, activeLanes, sums, sect, autoL, taal, vib: groupsFor(L, taal) };
     this.sel = Math.max(0, Math.min(this.sel, grid.cycles.length - 1));
     const bpm = 60 / ((beats[beats.length - 1] - beats[0]) / (beats.length - 1));
     const title = this.src === 'song' ? (this.songs.song?.title || '') : 'your playing';
     $('.pat-title', this.root).textContent = title;
     this.info(`${Math.round(bpm)} beats a minute · cycle of ${L} matras${c.beats ? '' : ' (found)'} · ${grid.cycles.length} cycles · kit from ${d.drum_track}`);
     this.fillCycleSelect(autoL, c);
-    this.fillLayerSelect();
+    this.fillFocus();
     this.renderMarks();
     this.legend();
     if (this.p3d) this.p3d.setModel(this.model);
@@ -302,26 +322,44 @@ export class PatternView {
     else { const opts = [...s.options].filter(o => o.value === 'n:' + c.beats); if (opts.length) opts[opts.length - 1].selected = true; }
   }
 
-  fillLayerSelect() {
-    const s = $('.pat-layer', this.root);
-    const m = this.model;
-    const want = [['kit', 'whole kit'], ...m.d.lanes.map(l => [l.id, l.name]), ...m.pitched.map(p => ['notes:' + p, `${p} notes`])];
-    const key = want.map(w => w[0]).join('|');
-    if (s.dataset.key !== key) {
-      s.innerHTML = '';
-      for (const [v, n] of want) s.add(new Option(n, v));
-      s.dataset.key = key;
+  fillFocus() {
+    const el = $('.pat-focus', this.root);
+    const names = this.model.d.layers;
+    const key = names.join('|');
+    if (el.dataset.key !== key) {
+      el.innerHTML = '';
+      for (const n of ['all', ...names]) {
+        const b = document.createElement('button');
+        b.dataset.v = n; b.textContent = n === 'all' ? 'all' : n;
+        if (n !== 'all') b.style.color = LAYER_COLORS[n] || '';
+        el.appendChild(b);
+      }
+      el.dataset.key = key;
     }
-    if (!want.some(w => w[0] === this.stackLayer)) this.stackLayer = 'kit';
-    s.value = this.stackLayer;
+    if (this.focus !== 'all' && !names.includes(this.focus)) this.focus = 'all';
+    this.syncButtons();
   }
 
   legend() {
+    $('.pat-legend', this.root).innerHTML = `<div>Drag across the picture to mark a stretch. Right-click a drum dot to move it to the right kit piece, shift-click an empty cell to add one. Double-click plays from there. In tunnel and kit: drag to turn, wheel to zoom, click a bead to look at it.</div>`;
+  }
+
+  // the stretch on screen in the cycle and dissect views
+  window() {
     const m = this.model;
-    const lanes = m.d.lanes.map(l => `<span><i style="background:${LANE_COLORS[l.id]}"></i>${l.name}</span>`).join('');
-    const fx = FX.map(f => `<span><i style="background:${f.color}"></i>${f.name}</span>`).join('');
-    $('.pat-legend', this.root).innerHTML = `<div class="pat-leg">${lanes}</div><div class="pat-leg">sound per beat: ${fx}</div>
-      <div>The kit is guessed from pitch, noise and ring time: right-click a dot to move it to the right piece, shift-click an empty cell to add one. Double-click plays from there. In tunnel and kit: drag to turn, wheel to zoom, click a bead to look at it.</div>`;
+    if (!m) return null;
+    if (this.view === 'dissect' && this.disWin) return this.disWin;
+    const show = Math.min(this.cyc().show, m.grid.cycles.length - this.sel);
+    return { t0: m.grid.cycles[this.sel].t0, t1: m.grid.cycles[this.sel + show - 1].t1 };
+  }
+
+  setSpeed(v) {
+    this.speed = v; this.syncButtons();
+    const sp = this.songs;
+    if (this.src !== 'song' || !sp.song) return;
+    const w = this.window();
+    if (v === 1) { if (sp.slow) { const t = sp.position(); sp.stopSlow(); sp.seek(t); sp.play(); } return; }
+    if (w) sp.playSlow(w.t0, w.t1, v);
   }
 
   // ------------------------------------------------------------ marks ----
@@ -343,7 +381,7 @@ export class PatternView {
         <button class="btn small loop" title="loop it">⟲</button><button class="btn small edit" title="rename or add a note">✎</button>`;
       $('.pat-mark-l', row).textContent = mk.label || '(no name)';
       if (mk.note) row.title = mk.note;
-      row.onclick = e => { if (e.target.tagName === 'BUTTON') return; this.goTo(mk.t0); };
+      row.onclick = e => { if (e.target.tagName === 'BUTTON') return; this.goTo(mk.t0); if (this.view === 'dissect') { this.disWin = { t0: mk.t0, t1: mk.t1, label: mk.label }; this.dirty = true; } };
       $('.loop', row).onclick = () => this.loop(mk.t0, mk.t1);
       $('.edit', row).onclick = () => this.openDialog(mk);
       el.appendChild(row);
@@ -352,6 +390,7 @@ export class PatternView {
 
   goTo(t) {
     if (!this.model) return;
+    this.disWin = null;
     const w = this.model.grid.where(t + 1e-3);
     this.follow = false; this.syncButtons();
     this.sel = Math.max(0, Math.min(this.model.grid.cycles.length - 1, w.c));
@@ -486,6 +525,7 @@ export class PatternView {
       if (!dr) return;
       const moved = Math.hypot(dr.x1 - dr.x0, dr.y1 - dr.y0) > 6;
       if (!moved) {
+        if (dr.a.label && dr.a.dis) { this.focus = this.focus === dr.a.dis.name ? 'all' : dr.a.dis.name; this.syncButtons(); this.dirty = true; return; }
         if (dr.shift && dr.a.row && dr.a.row.kind === 'lane' && !dr.a.hitObj) {
           const sub = this.model.grid.sub;
           this.addHit(this.model.grid.timeAt(dr.a.c, Math.round(dr.a.m * sub) / sub), dr.a.row.id);
@@ -541,7 +581,7 @@ export class PatternView {
       const r0 = Math.min(a.rowIdx ?? 0, b.rowIdx ?? 0), r1 = Math.max(a.rowIdx ?? 0, b.rowIdx ?? 0);
       lanes = this.rows.slice(r0, r1 + 1).map(r => r.key);
       if (lanes.length === this.rows.length) lanes = [];
-    } else lanes = this.stackLayer === 'kit' ? m.lanes.slice() : [this.stackLayer];
+    } else lanes = this.focus === 'all' ? [] : ['track:' + this.focus];
     this.selRect = { t0, t1, lanes };
     this.openDialog(null, { t0: Math.round(t0 * 1000) / 1000, t1: Math.round(t1 * 1000) / 1000, lanes });
   }
@@ -551,6 +591,7 @@ export class PatternView {
     const m = this.model;
     if (!at || !m || at.c == null) { el.innerHTML = '&nbsp;'; return; }
     const cy = m.grid.cycles[at.c];
+    if (at.dis && !at.hitObj && !at.note) { el.textContent = `cycle ${cy ? cy.n : '?'} · matra ${Math.floor(at.m) + 1} · ${clock(at.dis.t)} · ${dissectInfo(this, at.dis.name, at.dis.t)}`; return; }
     let txt = `cycle ${cy ? cy.n : '?'} (${m.sect[at.c]?.letter || ''}) · matra ${Math.floor(at.m) + 1}${m.grid.sub > 1 ? '.' + (Math.floor((at.m % 1) * m.grid.sub) + 1) : ''} · ${clock(m.grid.timeAt(at.c, at.m))}`;
     if (at.hitObj) {
       const h = at.hitObj;
@@ -570,6 +611,15 @@ export class PatternView {
     const m = this.model;
     if (!m || !this.geo) return null;
     const G = this.geo;
+    if (this.view === 'dissect' && G.dissect) {
+      const ri = this.rows.findIndex(r => y >= r.y && y < r.y + r.h);
+      if (ri < 0) return null;
+      const t = G.tX(Math.max(G.lw, x));
+      const w = m.grid.where(t);
+      const out = { c: w.c, m: w.m, row: this.rows[ri], rowIdx: ri, dis: { name: this.rows[ri].name, t }, label: x < G.lw };
+      this.pick(out, x, y);
+      return out;
+    }
     if (x < G.lw) return null;
     if (this.view === 'cycle') {
       const mm = (x - G.lw) / G.mw;
@@ -649,17 +699,17 @@ export class PatternView {
     const n = cycles.length;
     const cw = (W - this.lw) / n;
     const head = 16;
-    const rows = [...m.d.lanes.map(l => ({ id: l.id, name: l.name, lane: true })), ...m.pitched.map(p => ({ id: p, name: p, lane: false }))];
+    const rows = [...m.activeLanes.map(l => ({ id: l.id, name: l.name, lane: true })), ...m.pitched.map(p => ({ id: p, name: p + ' notes', lane: false }))];
     const rh = (H - head - 2) / rows.length;
     const maxLane = {};
     for (const s of m.sums) for (const [l, v] of Object.entries(s.lane)) maxLane[l] = Math.max(maxLane[l] || 0, v);
-    ctx.font = '10px system-ui, sans-serif';
+    ctx.font = `${Math.max(9, Math.min(12, rh - 2))}px system-ui, sans-serif`;
     ctx.textBaseline = 'middle';
     rows.forEach((r, i) => {
       const y = head + i * rh;
-      ctx.fillStyle = '#9a9ab4';
-      if (rh >= 7) ctx.fillText(r.name, 4, y + rh / 2);
       const col = r.lane ? LANE_COLORS[r.id] : LAYER_COLORS[r.id] || '#ccc';
+      ctx.fillStyle = col;
+      if (rh >= 7) ctx.fillText(r.name, 4, y + rh / 2);
       for (let c = 0; c < n; c++) {
         const v = r.lane ? (m.sums[c].lane[r.id] || 0) / (maxLane[r.id] || 1) : m.sums[c].on[r.id] || 0;
         if (v <= 0.02) continue;
@@ -709,7 +759,7 @@ export class PatternView {
       ctx.fillText(this.src === 'song' ? 'Open a song in Songs, then its pattern shows here.' : 'Press Start listening and play: taps and knocks become the kit, notes become the melody rows.', 20, 30);
       return;
     }
-    if (this.view === 'cycle') this.drawCycle(ctx, W, H); else if (this.view === 'stack') this.drawStack(ctx, W, H);
+    if (this.view === 'cycle') this.drawCycle(ctx, W, H); else if (this.view === 'stack') this.drawStack(ctx, W, H); else if (this.view === 'dissect') drawDissect(this, ctx, W, H);
   }
 
   // header with matra numbers, vibhag lines and sam
@@ -749,10 +799,13 @@ export class PatternView {
     const mw = (W - lw - 6) / (show * L);
     this.geo = { lw, top, mw };
     // rows: every kit piece, the notes of each layer, the sound of each layer
+    // all tracks, or only the one in focus, bigger
+    const f = this.focus, drum = m.d.drum_track;
+    const kitOn = f === 'all' || f === drum;
     const rows = [
-      ...m.d.lanes.map(l => ({ kind: 'lane', id: l.id, key: l.id, name: l.name, w: 1 })),
-      ...m.pitched.map(p => ({ kind: 'notes', layer: p, key: 'notes:' + p, name: `${p} notes`, w: 2.4 })),
-      ...m.fxLayers.map(p => ({ kind: 'fx', layer: p, key: 'fx:' + p, name: `${p} sound`, w: 1.1 })),
+      ...(kitOn ? m.activeLanes.map(l => ({ kind: 'lane', id: l.id, key: l.id, track: drum, name: l.name, w: 1 })) : []),
+      ...m.pitched.filter(p => f === 'all' || f === p).map(p => ({ kind: 'notes', layer: p, track: p, key: 'notes:' + p, name: `${p} notes`, w: f === 'all' ? 2.4 : 6 })),
+      ...m.fxLayers.filter(p => f === 'all' || f === p).map(p => ({ kind: 'fx', layer: p, track: p, key: 'fx:' + p, name: `${p} sound`, w: f === 'all' ? 1.1 : 2 })),
     ];
     const tw = rows.reduce((a, r) => a + r.w, 0);
     const unit = Math.max(9, (H - top - 6) / tw);
@@ -770,8 +823,15 @@ export class PatternView {
       if (r.kind !== rows[i - 1]?.kind) { ctx.fillStyle = '#ffffff30'; ctx.fillRect(0, r.y, W, 1); }
       ctx.fillStyle = r.kind === 'lane' ? LANE_COLORS[r.id] : LAYER_COLORS[r.layer] || '#ccc';
       ctx.fillRect(4, r.y + r.h / 2 - 3, 6, 6);
-      ctx.fillStyle = this.hover?.row === r ? '#fff' : '#a8a8c0';
-      ctx.fillText(r.name, 14, r.y + r.h / 2);
+      ctx.fillStyle = r.kind === 'lane' ? LANE_COLORS[r.id] : LAYER_COLORS[r.layer] || '#ccc';
+      ctx.font = `${this.hover?.row === r ? 600 : 500} 12px system-ui, sans-serif`;
+      if (r.kind === 'fx' && r.h >= 26) {
+        ctx.fillText(r.name, 14, r.y + r.h / 2 - 6);
+        ctx.font = '10px system-ui, sans-serif';
+        let x = 14;
+        for (const fx of FX) { ctx.fillStyle = fx.color; ctx.fillText(fx.name, x, r.y + r.h / 2 + 7); x += ctx.measureText(fx.name).width + 5; }
+      } else ctx.fillText(r.name, 14, r.y + r.h / 2);
+      ctx.font = '11px system-ui, sans-serif';
     });
     for (let k = 0; k < show; k++) this.drawHeader(ctx, lw + k * L * mw, mw, L, top, y, this.sel + k);
     for (let k = 1; k < show; k++) { ctx.fillStyle = '#ffd166aa'; ctx.fillRect(lw + k * L * mw - 1, top - 30, 3, y - top + 30); }
@@ -780,7 +840,7 @@ export class PatternView {
     for (const mk of this.marks()) {
       if (mk.t1 < tMin || mk.t0 > tMax) continue;
       const x0 = Math.max(lw, xT(Math.max(mk.t0, tMin))), x1 = Math.min(W - 6, xT(Math.min(mk.t1, tMax - 1e-4)));
-      const rs = mk.lanes && mk.lanes.length ? rows.filter(r => mk.lanes.includes(r.key)) : rows;
+      const rs = mk.lanes && mk.lanes.length ? rows.filter(r => mk.lanes.includes(r.key) || mk.lanes.includes('track:' + r.track)) : rows;
       if (!rs.length) continue;
       const y0 = Math.min(...rs.map(r => r.y)), y1 = Math.max(...rs.map(r => r.y + r.h));
       ctx.fillStyle = mk.color + '2a'; ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
@@ -868,21 +928,29 @@ export class PatternView {
     }
   }
 
+  // sub-rows of each cycle row in the stacked view, for the tracks in focus
+  stackRows() {
+    const m = this.model, f = this.focus, drum = m.d.drum_track;
+    const out = [];
+    if (f === 'all' || f === drum) for (const l of m.activeLanes) out.push({ kind: 'lane', id: l.id, name: l.name, color: LANE_COLORS[l.id], h: f === 'all' ? 9 : 14 });
+    for (const p of m.pitched) if (f === 'all' || f === p) out.push({ kind: 'notes', layer: p, name: p, color: LAYER_COLORS[p] || '#ccc', h: f === 'all' ? 18 : 34 });
+    let y = 3;
+    for (const r of out) { r.y = y; y += r.h; }
+    return { rows: out, rh: y + 4 };
+  }
+
   drawStack(ctx, W, H) {
     const m = this.model;
-    const { L, sub, cycles } = m.grid;
-    const layer = this.stackLayer;
-    const kit = layer === 'kit';
-    const notesLayer = layer.startsWith('notes:') ? layer.slice(6) : null;
-    const lw = 120, top = 30;
-    const rh = kit ? 34 : notesLayer ? 30 : 20;
+    const { L, cycles } = m.grid;
+    const { rows: subs, rh } = this.stackRows();
+    const lw = 190, top = 30;
     const mw = (W - lw - 6) / L;
     this.geo = { lw, top, mw, rh };
-    const visRows = Math.floor((H - top) / rh);
+    const visRows = Math.max(1, Math.floor((H - top) / rh));
     const maxScroll = Math.max(0, cycles.length * rh - (H - top));
     if (this.scrollTo != null) {
       const yRow = this.scrollTo * rh;
-      if (yRow < this.scroll || yRow > this.scroll + (visRows - 2) * rh) this.scroll = Math.max(0, yRow - rh * 2);
+      if (yRow < this.scroll || yRow > this.scroll + (visRows - 1) * rh) this.scroll = Math.max(0, yRow - rh);
       this.scrollTo = null;
     }
     this.scroll = Math.max(0, Math.min(maxScroll, this.scroll));
@@ -891,20 +959,27 @@ export class PatternView {
     ctx.save();
     ctx.beginPath(); ctx.rect(0, top - 1, W, H - top + 1); ctx.clip();
     const nowW = this.now != null ? m.grid.where(this.now) : null;
-    ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle';
+    ctx.textBaseline = 'middle';
     for (let c = c0; c <= c1; c++) {
       const y = yOfC(c);
       if (nowW && nowW.c === c) { ctx.fillStyle = '#47d1c318'; ctx.fillRect(0, y, W, rh); }
-      else if (c % 2) { ctx.fillStyle = '#ffffff05'; ctx.fillRect(lw, y, W - lw, rh); }
+      else if (c % 2) { ctx.fillStyle = '#ffffff05'; ctx.fillRect(0, y, W, rh); }
       const s = m.sect[c];
-      if (c === 0 || m.sect[c - 1].letter !== s.letter) { ctx.fillStyle = '#ffffff30'; ctx.fillRect(0, y, W, 1); }
-      ctx.fillStyle = '#7d7d96'; ctx.fillText(String(cycles[c].n), 6, y + rh / 2);
-      ctx.fillStyle = s.letter === '·' ? '#555' : '#fff'; ctx.fillText(s.letter, 38, y + rh / 2);
-      ctx.fillStyle = '#7d7d96'; ctx.fillText(clock(cycles[c].t0), 64, y + rh / 2);
+      if (c === 0 || m.sect[c - 1].letter !== s.letter) { ctx.fillStyle = '#ffffff40'; ctx.fillRect(0, y, W, 1); }
+      else { ctx.fillStyle = '#ffffff12'; ctx.fillRect(0, y, W, 1); }
+      ctx.font = '12px system-ui, sans-serif';
+      ctx.fillStyle = '#9a9ab4'; ctx.fillText(String(cycles[c].n), 6, y + 10);
+      ctx.fillStyle = s.letter === '·' ? '#555' : '#fff'; ctx.fillText(s.letter, 34, y + 10);
+      ctx.fillStyle = '#7d7d96'; ctx.font = '10px system-ui, sans-serif'; ctx.fillText(clock(cycles[c].t0), 6, y + 24);
+      // each track named on its own line, in its colour
+      for (const r of subs) {
+        ctx.fillStyle = r.color; ctx.font = `${Math.min(11, r.h - 1)}px system-ui, sans-serif`;
+        if (r.h >= 8) ctx.fillText(r.name, 70, y + r.y + r.h / 2);
+        ctx.fillStyle = '#ffffff08'; ctx.fillRect(lw, y + r.y + r.h - 0.5, W - lw, 1);
+      }
     }
     // marks
     for (const mk of this.marks()) {
-      if (mk.lanes && mk.lanes.length && !kit && !mk.lanes.includes(layer)) continue;
       const a = m.grid.where(mk.t0 + 1e-4), b = m.grid.where(mk.t1 - 1e-4);
       for (let c = Math.max(a.c, c0); c <= Math.min(b.c, c1); c++) {
         const ma = c === a.c ? a.m : 0, mb = c === b.c ? b.m : L;
@@ -914,41 +989,41 @@ export class PatternView {
         if (c === a.c) { ctx.font = '10px system-ui, sans-serif'; ctx.textBaseline = 'top'; ctx.fillText(mk.label || '', lw + ma * mw + 4, y + 2); ctx.textBaseline = 'middle'; }
       }
     }
-    // content
-    const li = Object.fromEntries(m.lanes.map((l, i) => [l, i]));
-    if (!notesLayer) {
-      for (const h of m.hits) {
-        if (!kit && h.lane !== layer) continue;
-        const w = m.grid.where(h.t);
-        if (w.c < c0 || w.c > c1) continue;
-        const x = lw + w.m * mw;
-        const y = kit ? yOfC(w.c) + 3 + li[h.lane] * (rh - 6) / (m.lanes.length - 1) : yOfC(w.c) + rh / 2;
-        const rad = kit ? 1.3 + h.s * 2.2 : 2 + h.s * 6;
-        ctx.fillStyle = LANE_COLORS[h.lane]; ctx.globalAlpha = 0.4 + 0.6 * h.s;
-        ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
-        ctx.globalAlpha = 1;
-        this.drawn.push({ kind: 'hit', x, y, obj: h, m: w.m });
-      }
-    } else {
-      const col = LAYER_COLORS[notesLayer] || '#ccc';
-      ctx.font = '10px system-ui, sans-serif';
-      const list = m.notes[notesLayer] || [];
-      const tA = cycles[c0].t0, tB = cycles[c1].t1;
-      for (const n of list) {
+    // kit
+    const laneSub = Object.fromEntries(subs.filter(r => r.kind === 'lane').map(r => [r.id, r]));
+    for (const h of m.hits) {
+      const r = laneSub[h.lane]; if (!r) continue;
+      const w = m.grid.where(h.t);
+      if (w.c < c0 || w.c > c1) continue;
+      const x = lw + w.m * mw, y = yOfC(w.c) + r.y + r.h / 2;
+      const rad = Math.max(1.5, Math.min(r.h / 2, 1 + h.s * r.h / 2));
+      ctx.fillStyle = LANE_COLORS[h.lane]; ctx.globalAlpha = 0.45 + 0.55 * h.s;
+      ctx.beginPath(); ctx.arc(x, y, rad, 0, Math.PI * 2); ctx.fill();
+      ctx.globalAlpha = 1;
+      this.drawn.push({ kind: 'hit', x, y, obj: h, m: w.m });
+    }
+    // notes
+    const tA = cycles[c0].t0, tB = cycles[c1].t1;
+    for (const r of subs.filter(r => r.kind === 'notes')) {
+      ctx.font = `${r.h >= 30 ? 12 : 10}px system-ui, sans-serif`;
+      for (const n of m.notes[r.layer] || []) {
         if (n.t + n.dur < tA || n.t > tB) continue;
         const a = m.grid.where(n.t), b = m.grid.where(n.t + n.dur);
         for (let c = Math.max(a.c, c0); c <= Math.min(b.c, c1); c++) {
           const ma = c === a.c ? a.m : 0, mb = c === b.c ? b.m : L;
-          const y = yOfC(c);
-          ctx.fillStyle = col; ctx.globalAlpha = 0.75;
-          ctx.fillRect(lw + ma * mw, y + rh / 2 + 2, Math.max(2, (mb - ma) * mw - 1), 5);
+          const y = yOfC(c) + r.y;
+          ctx.fillStyle = r.color; ctx.globalAlpha = 0.75;
+          ctx.fillRect(lw + ma * mw, y + r.h - 6, Math.max(2, (mb - ma) * mw - 1), 4);
           ctx.globalAlpha = 1;
-          if (c === a.c) { ctx.fillStyle = '#fff'; ctx.textBaseline = 'bottom'; ctx.fillText(swaraOf(n.midi), lw + ma * mw, y + rh / 2 + 1); ctx.textBaseline = 'middle'; }
-          if (c === a.c) this.drawn.push({ kind: 'note', x: lw + ma * mw, x2: lw + mb * mw, y: y + rh / 2 + 4, obj: n, row: { layer: notesLayer } });
+          if (c === a.c) {
+            ctx.fillStyle = '#fff'; ctx.textBaseline = 'bottom';
+            ctx.fillText(swaraOf(n.midi) + (r.h >= 30 && n.step ? ' ' + signed(n.step) : ''), lw + ma * mw, y + r.h - 6);
+            ctx.textBaseline = 'middle';
+            this.drawn.push({ kind: 'note', x: lw + ma * mw, x2: lw + mb * mw, y: y + r.h - 4, obj: n, row: { layer: r.layer } });
+          }
         }
       }
     }
-    // playhead
     if (nowW && nowW.c >= c0 && nowW.c <= c1) { ctx.fillStyle = '#47d1c3'; ctx.fillRect(lw + nowW.m * mw - 1, yOfC(nowW.c), 2, rh); }
     if (this.drag && this.drag.b) {
       const d = this.drag;
@@ -957,10 +1032,9 @@ export class PatternView {
       ctx.setLineDash([]);
     }
     ctx.restore();
-    // header on top
     ctx.fillStyle = '#0b0b14'; ctx.fillRect(0, 0, W, top);
     ctx.fillStyle = '#7d7d96'; ctx.font = '11px system-ui, sans-serif'; ctx.textBaseline = 'middle';
-    ctx.fillText('cycle  part  time', 6, top - 8);
+    ctx.fillText('cycle · part · time      track', 6, top - 8);
     this.drawHeader(ctx, lw, mw, L, top, Math.min(H, top + (c1 - c0 + 1) * rh));
   }
 }

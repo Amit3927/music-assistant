@@ -25,7 +25,7 @@ import numpy as np
 
 from .dsp import DB_CEIL, DB_FLOOR, NBANDS, band_centers
 
-VERSION = 1
+VERSION = 2
 
 # lanes, top to bottom as drawn: metal first, skins, then the low end
 LANES = [
@@ -445,6 +445,14 @@ def analyse(tracks: dict, fps: float, drum_track: str | None = None) -> dict:
     pitched = [n for n in names if n != drum_track and n != "mix"] or [n for n in names if n != "drums"]
     notes = {n: notes_of(tracks[n], fps) for n in pitched}
     tex = {n: texture(tracks[n], beats_f, fps) for n in names}
+    # every attack of every track, from the same spectral-change detector as the kit
+    # (the live onset detector reports about 35 ms late; this one is within a few ms)
+    attacks = {}
+    for n in names:
+        e, _ = novelty(spec_db(tracks[n]["spec"]))
+        top = float(np.percentile(e, 99)) + 1e-9 if len(e) else 1.0
+        attacks[n] = [[round(i / fps, 3), round(float(min(1.0, e[i] / top)), 2)] for i in pick_peaks(e, fps)
+                      if tracks[n]["rms"][i] > -60]
     dur = max(len(t["rms"]) for t in tracks.values()) / fps
     return {
         "v": VERSION,
@@ -458,6 +466,7 @@ def analyse(tracks: dict, fps: float, drum_track: str | None = None) -> dict:
         "hits": hits,
         "notes": notes,
         "texture": tex,
+        "attacks": attacks,
         "layers": names,
     }
 
@@ -466,10 +475,13 @@ def analyse_song(folder: Path, meta: dict) -> dict:
     """Cached in <song>/pattern.json, keyed by the stem set in use."""
     stem_set = meta.get("stem_set", "split")
     cache = folder / "pattern.json"
+    # hand-fixed stems can be re-applied: their analysis files' times are part of the key
+    edit = folder / "edit"
+    stamp = round(max((p.stat().st_mtime for p in edit.glob("*.json")), default=0.0), 3) if stem_set == "edit" else 0.0
     if cache.exists():
         try:
             j = json.loads(cache.read_text())
-            if j.get("v") == VERSION and j.get("stem_set") == stem_set:
+            if j.get("v") == VERSION and j.get("stem_set") == stem_set and j.get("stamp", 0.0) == stamp:
                 return j
         except Exception:
             pass
@@ -484,6 +496,7 @@ def analyse_song(folder: Path, meta: dict) -> dict:
         tracks.pop("mix", None) if "drums" in tracks else None
     out = analyse(tracks, fps)
     out["stem_set"] = stem_set
+    out["stamp"] = stamp
     cache.write_text(json.dumps(out, separators=(",", ":")))
     return out
 
@@ -549,6 +562,7 @@ def analyse_live(rec: dict) -> dict:
     for h in out["hits"]:
         h[0] = round(h[0] + dt, 3)
     out["notes"] = {k: [[round(n[0] + dt, 3)] + n[1:] for n in v] for k, v in out["notes"].items()}
+    out["attacks"] = {k: [[round(a[0] + dt, 3), a[1]] for a in v] for k, v in out["attacks"].items()}
     out["start"] = round(dt, 3)
     out["duration"] = round(out["duration"] + dt, 2)
     return out

@@ -54,7 +54,7 @@ export class SongPanel {
     $('.set-a', this.root).addEventListener('click', () => { this.loopA = this.position(); this.showLoop(); });
     $('.set-b', this.root).addEventListener('click', () => { this.loopB = this.position(); this.showLoop(); });
     $('.clear-ab', this.root).addEventListener('click', () => { this.loopA = this.loopB = null; this.showLoop(); });
-    $('.fix-stems', this.root).addEventListener('click', () => import('./isolate.js?v=19').then(m => m.openWorkbench(this)));
+    $('.fix-stems', this.root).addEventListener('click', () => import('./isolate.js?v=21').then(m => m.openWorkbench(this)));
     $('.follow', this.root).addEventListener('change', e => { this.follow = e.target.value; this.lastIdx = -1; this.showSa(); });
   }
 
@@ -237,6 +237,7 @@ export class SongPanel {
   }
 
   position() {
+    if (this.slow) return this.slow.t0 + this.slow.audio.currentTime;
     if (!this.playing) return this.offset;
     return this.offset + (this.ctx.currentTime - this.startAt);
   }
@@ -259,10 +260,46 @@ export class SongPanel {
   }
 
   pause() {
+    if (this.slow) { this.offset = this.position(); this.stopSlow(); return; }
     if (!this.playing) return;
     this.offset = this.position();
     for (const s of this.sources) { try { s.stop(); } catch { } }
     this.sources = [];
+    this.playing = false;
+    $('.play', this.root).textContent = '▶';
+  }
+
+  // play t0..t1 slower without changing pitch, looping: the stems you hear
+  // (mute, solo, volume) are mixed into one clip and the browser stretches it
+  async playSlow(t0, t1, rate) {
+    if (!this.song) return;
+    this.pause(); this.stopSlow();
+    const first = Object.values(this.tracks)[0];
+    const sr = first.buffer.sampleRate;
+    const a = Math.max(0, Math.floor(t0 * sr)), b = Math.min(first.buffer.length, Math.ceil(t1 * sr));
+    if (b - a < sr * 0.2) return;
+    const anySolo = Object.values(this.tracks).some(t => t.solo);
+    const L = new Float32Array(b - a), R = new Float32Array(b - a);
+    for (const t of Object.values(this.tracks)) {
+      const on = anySolo ? t.solo : !t.mute;
+      if (!on || !t.vol) continue;
+      const cl = t.buffer.getChannelData(0), cr = t.buffer.numberOfChannels > 1 ? t.buffer.getChannelData(1) : cl;
+      for (let i = 0; i < b - a; i++) { L[i] += cl[a + i] * t.vol; R[i] += cr[a + i] * t.vol; }
+    }
+    const url = URL.createObjectURL(wavBlob(L, R, sr));
+    const audio = new Audio(url);
+    audio.preservesPitch = true; audio.loop = true; audio.playbackRate = rate;
+    this.slow = { audio, t0: a / sr, t1: b / sr, url, rate };
+    this.playing = true; this.lastIdx = -1;
+    $('.play', this.root).textContent = '❚❚';
+    await audio.play().catch(() => {});
+  }
+
+  stopSlow() {
+    if (!this.slow) return;
+    this.slow.audio.pause();
+    URL.revokeObjectURL(this.slow.url);
+    this.slow = null;
     this.playing = false;
     $('.play', this.root).textContent = '▶';
   }
@@ -283,7 +320,8 @@ export class SongPanel {
   tick() {
     if (!this.song || !this.playing) return;
     let pos = this.position();
-    if (this.loopA != null && this.loopB != null && this.loopB > this.loopA && pos >= this.loopB) { this.seek(this.loopA); return; }
+    if (this.slow) { const idx0 = Math.floor(pos * this.song.analysis.sr / this.song.analysis.hop); if (idx0 < this.lastIdx) this.lastIdx = -1; }
+    else if (this.loopA != null && this.loopB != null && this.loopB > this.loopA && pos >= this.loopB) { this.seek(this.loopA); return; }
     if (pos >= this.duration()) { this.pause(); this.offset = 0; return; }
     $('.seek', this.root).value = Math.round(pos / this.duration() * 1000);
     $('.time', this.root).textContent = `${fmt(pos)} / ${fmt(this.duration())}`;
@@ -326,6 +364,20 @@ export class SongPanel {
       onset: d.onsetAt.get(i) || null,
     });
   }
+}
+
+function wavBlob(L, R, sr) {
+  const n = L.length, buf = new ArrayBuffer(44 + n * 4), v = new DataView(buf);
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)); };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 4, true); w(8, 'WAVE'); w(12, 'fmt ');
+  v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 2, true); v.setUint32(24, sr, true);
+  v.setUint32(28, sr * 4, true); v.setUint16(32, 4, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 4, true);
+  let peak = 1;
+  for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(L[i]), Math.abs(R[i]));
+  for (let i = 0, o = 44; i < n; i++, o += 4) {
+    v.setInt16(o, Math.round(L[i] / peak * 32767), true); v.setInt16(o + 2, Math.round(R[i] / peak * 32767), true);
+  }
+  return new Blob([buf], { type: 'audio/wav' });
 }
 
 function fmt(s) {
