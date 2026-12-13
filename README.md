@@ -121,6 +121,19 @@ stems still add up to the song. Edits are a list you can switch off, reorder
 or delete; the machine split is never overwritten. Songs split from build 19
 on also keep a lossless (FLAC) copy of each stem, which the workbench uses.
 
+## Pattern analyser
+
+The **Pattern** panel shows how a piece is built, cycle by cycle (avartan by avartan). It works on the song open in Songs ("reference song") and on the last minutes of your own playing ("you, live").
+
+- **Build-up strip** (top): one column per cycle and one row per kit piece and layer, so you see things come in and drop out. Letters on top (A, B, A′…) group cycles that sound alike. Click a column to look at it, double-click to play from there.
+- **Cycle grid**: the matras of one, two or four cycles side by side, with sam marked X and vibhag lines. Every kit piece has its own row: crash/splash, china, ride, hi-hat, bells/cowbell, pads/tabla, snare, high tom, low tom, floor tom, kick, gong. Each dot sits where the hit really fell, so you can see it lean early or late, and a thin line shows how long it rings. Each pitched layer gets a row of notes with their swara (or C D E) and the step from the note before. A "sound" row per layer shows four bars per beat: loud, bright, tail (ring after the hit: reverb, delay, sustain) and grit (noise or distortion).
+- **Stacked**: pick one layer (the whole kit, one piece, or a layer's notes) and see every cycle under the one before, like a taal notebook.
+- **Cycle length** is found from the repeats. You can pick another one, a taal or any number of beats, move sam a beat at a time, and halve or double the beat if the one found isn't the one you feel. Split each matra into 1–4 steps.
+- **Tunnel** (3D): every cycle is a ring and the rings run into depth. Matras go round each ring (sam at the top, clockwise), every kit piece has its own radius (gong and kick inside, cymbals outside) and each pitched layer its own band further out, its notes as arcs whose radius follows the pitch. A groove that repeats makes a smooth tube; a fill, a new layer or a shifted accent breaks it. Your marks show as coloured arcs. Drag to turn, wheel to zoom, click a bead to look at it.
+- **Kit** (3D): a big kit seen from the stool. Each piece lights up when it's struck and glows as long as it rings; round it on the floor, the current cycle as a clock with its hits as beads and a hand for now.
+- **Marks**: drag across the grid to mark a stretch, name it and give it a colour. Marks are saved with the song (`data/library/<song>/pattern_user.json`; live marks in `data/pattern/`) and listed on the right; ⟲ loops that stretch.
+- **Fixing the kit**: which kit piece a hit is gets guessed from where it sits in pitch, how noisy or pitched it is and how long it rings, so close pieces get mixed up. Right-click a dot to move it to the right piece or remove it; shift-click an empty cell to add one. Your fixes are saved too. The kit comes from the drums stem when the song was split, otherwise from the full mix (less clear).
+
 ## Recording
 
 The round button in the top right records you, quietly, with no questions.

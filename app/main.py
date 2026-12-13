@@ -24,7 +24,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-12 build 19"
+VERSION = "2026-12-12 build 20"
 app = FastAPI(title="Music Assistant")
 
 
@@ -344,6 +344,77 @@ def iso_export(sid: str, stem: str, set: str = "edit", t0: float | None = None, 
     isolate.write_wav24(path, data[a:b], sr)
     print(f"  Exported {path}", flush=True)
     return FileResponse(path, filename=path.name, media_type="audio/wav")
+
+
+# ---- pattern analyser (app/pattern.py) ----
+class PatternUser(BaseModel):
+    marks: list = []
+    fixes: list = []
+    cycle: dict | None = None
+
+
+def _dump(m: BaseModel) -> dict:
+    return m.model_dump() if hasattr(m, "model_dump") else m.dict()
+
+
+@app.get("/api/library/{sid}/pattern")
+def pattern_song(sid: str):
+    from . import pattern
+    folder = _song_folder(sid)
+    meta = library.get(sid)
+    if meta.get("state") != "ready":
+        raise HTTPException(400, "The song is still being prepared.")
+    try:
+        return pattern.analyse_song(folder, meta)
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(500, f"Couldn't work out the pattern: {e}")
+
+
+@app.get("/api/library/{sid}/pattern/user")
+def pattern_user_get(sid: str):
+    from . import pattern
+    return pattern.load_user(_song_folder(sid))
+
+
+@app.put("/api/library/{sid}/pattern/user")
+def pattern_user_put(sid: str, req: PatternUser):
+    from . import pattern
+    return pattern.save_user(_song_folder(sid), _dump(req))
+
+
+@app.get("/api/pattern/live")
+def pattern_live(seconds: float = 180.0):
+    from . import pattern
+    rec = engine.recent(max(10.0, min(600.0, seconds)))
+    if rec is None or len(rec["rms"]) < rec["fps"] * 4:
+        return {"empty": True}
+    return pattern.analyse_live(rec)
+
+
+@app.post("/api/pattern/live/clear")
+def pattern_live_clear():
+    engine.clear_history()
+    return {"ok": True}
+
+
+def _live_folder() -> Path:
+    p = DATA / "pattern"
+    p.mkdir(parents=True, exist_ok=True)
+    return p
+
+
+@app.get("/api/pattern/live/user")
+def pattern_live_user_get():
+    from . import pattern
+    return pattern.load_user(_live_folder())
+
+
+@app.put("/api/pattern/live/user")
+def pattern_live_user_put(req: PatternUser):
+    from . import pattern
+    return pattern.save_user(_live_folder(), _dump(req))
 
 
 @app.get("/api/library/{sid}/{name}")

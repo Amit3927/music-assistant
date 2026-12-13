@@ -9,6 +9,7 @@ import queue
 import struct
 import threading
 import time
+from collections import deque
 from datetime import datetime
 from pathlib import Path
 
@@ -95,6 +96,9 @@ class LiveEngine:
         self.recorder: Recorder | None = None
         self.rec_lock = threading.Lock()
         self.gate_db = -58.0
+        # the last minutes of frames, for the pattern analyser (memory only)
+        self.history: deque = deque(maxlen=int(48000 / HOP * 600))
+        self.hist_lock = threading.Lock()
         self.device = None
         self._calib: list | None = None
         self.dropped = 0
@@ -144,6 +148,7 @@ class LiveEngine:
             self.tried_devices = set()
             opened = self._spawn(device)
             self.analyzer = Analyzer(self.sr, self.gate_db)
+            self.clear_history()
             self.running = True
             self.worker = threading.Thread(target=self._run, daemon=True)
             self.worker.start()
@@ -351,6 +356,8 @@ class LiveEngine:
                     with self.rec_lock:
                         if self.recorder is not None:
                             self.recorder.note(frame)
+                    with self.hist_lock:
+                        self.history.append((frame["t"], frame["spec"], frame["f0"], frame["conf"], frame["rms"]))
                     msg = encode_frame(frame, "you")
                 except Exception:
                     # never let one bad frame stop listening; report each kind of error once
@@ -370,6 +377,31 @@ class LiveEngine:
         if key not in self._seen_errors:
             self._seen_errors.add(key)
             print("\n  Engine error (listening continues):\n" + tb, flush=True)
+
+    def recent(self, seconds: float) -> dict | None:
+        """The last `seconds` of live frames as arrays, for the pattern analyser."""
+        with self.hist_lock:
+            if not self.history:
+                return None
+            fps = self.sr / HOP
+            n = min(len(self.history), int(seconds * fps))
+            rows = list(self.history)[-n:]
+        # the clock restarts when the mic is reopened: keep only the latest run
+        for i in range(len(rows) - 1, 0, -1):
+            if rows[i][0] < rows[i - 1][0]:
+                rows = rows[i:]
+                break
+        return {
+            "t0": float(rows[0][0]), "fps": fps,
+            "spec": np.stack([r[1] for r in rows]),
+            "f0": np.array([r[2] for r in rows], np.float32),
+            "conf": np.array([r[3] for r in rows], np.float32),
+            "rms": np.array([r[4] for r in rows], np.float32),
+        }
+
+    def clear_history(self):
+        with self.hist_lock:
+            self.history.clear()
 
     # ---- gate ----
     def set_gate(self, db: float):
