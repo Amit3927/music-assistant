@@ -34,3 +34,5 @@ One line per decision. Never edit an old line; add a new one that says
 | D27 | 2026-12-16 | Links move only while hovered or selected; a resting map is calm. | §3.4 |
 | D28 | 2026-12-16 | Spoken beats named as the nearest standard bol; Amit can correct and it learns his sound. | §6 |
 | D29 | 2026-12-16 | Ragas show every layer that defines them; all layers editable in a raga lab. | §11 |
+| D30 | 2026-12-16 | R03: all sections scored 10; spec locked. Next phase: clickable mockups. | §9 |
+| D31 | 2026-12-16 | Defaults (unanswered, easy to flip): raga lab plays on press only; starts with all known ragas. | §11.3 |

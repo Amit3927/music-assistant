@@ -1,6 +1,6 @@
 # Knowledge map: design spec
 
-Status: **draft, round 3** (locked: §1 §2 §4 §5 §6 §7 §8 §9 §12; open: §3, §4.4, new parts of §6, §11). Design only. No app code until Amit approves.
+Status: **spec complete, round 3: every section scored 10 and locked.** Next phase: clickable mockups (§9). Design only. No app code until Amit approves.
 Every round edits this file. Decisions go in [DECISIONS.md](DECISIONS.md).
 Section numbers (§1, §2 …) stay fixed so feedback can point at them.
 🔒 = locked (scored 9+); changed only if you reopen it.
@@ -49,7 +49,7 @@ only through a decision in DECISIONS.md.
 
 ---
 
-## §3 The lines (links)
+## §3 The lines (links) 🔒
 
 ### §3.1 Kinds
 
@@ -418,23 +418,18 @@ The goal is "perfect 10" with as little re-reading as possible.
 
 ---
 
-## §10 Open questions for you (round 3)
+## §10 Open questions
 
-Round 2 answers are folded in: shanta as 8 + 1 (§5.1), raga facts from
-present-day Hindustani practice (§11), links move only when touched (§3.4),
-spoken beats named as the nearest bol and correctable (§6).
+None blocking. Two defaults taken where round 3 left no answer; both are easy
+to flip once you try them in the mockups:
 
-1. **Unscored in round 2**: §3, §4.4 and the new parts of §6 had no score.
-   Are they fine (9+, lock them), or do you want changes?
-2. **Raga lab sound**: when you change a raga in the lab (§11.3), should it
-   play straight away (a short phrase over the tanpura), or only when you
-   press play?
-3. **Which ragas to start with**: all the ragas the app already knows (the
-   thaat-grouped list), or a smaller set you care about first?
+- Raga lab plays a change **only when you press play** (or space), so
+  experimenting stays quiet.
+- The lab starts with **every raga the app already knows**.
 
 ---
 
-## §11 Ragas in full detail
+## §11 Ragas in full detail 🔒
 
 Raga facts come from present-day Hindustani practice (the Bhatkhande system
 the app already uses), since ragas came after the Natyashastra. Rasa
