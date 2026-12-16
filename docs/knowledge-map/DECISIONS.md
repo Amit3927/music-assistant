@@ -37,3 +37,6 @@ One line per decision. Never edit an old line; add a new one that says
 | D30 | 2026-12-16 | R03: all sections scored 10; spec locked. Next phase: clickable mockups. | §9 |
 | D31 | 2026-12-16 | Defaults (unanswered, easy to flip): raga lab plays on press only; starts with all known ragas. | §11.3 |
 | D32 | 2026-12-16 | Mockup: dragging a node nudges it; links are drawn from a + handle on the selected node, or K with two selected. | §3.3 |
+| D33 | 2026-12-16 | Nodes are drawn from their own sound (moment = pitch trail, pattern = ring of strikes, raga = its swaras); far away they become plain dots. Amit's pick over sky and calm orbs. | §4 |
+| D34 | 2026-12-16 | Build 23: one app. The map is a screen of the app, stored in data/map (SQLite + clips), and reuses the live engine's frames; no second analysis. Raga nodes are made the first time something links to them. | §8 |
+| D35 | 2026-12-16 | Debugging built in: Ctrl+Shift+D panel, data/logs/app.log, /api/debug, `ma` in the browser console. | §8 |
