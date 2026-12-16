@@ -29,3 +29,8 @@ One line per decision. Never edit an old line; add a new one that says
 | D22 | 2026-12-16 | Laptop only. | §8 |
 | D23 | 2026-12-16 | Ragas open into a "raga body" with physical meaning (place, weight, gravity, paths). | §11 |
 | D24 | 2026-12-16 | Design rules §12 apply to every section. | §12 |
+| D25 | 2026-12-16 | Nine rasas shown as "8 + 1": shanta kept, marked as later than the core text. | §5.1 |
+| D26 | 2026-12-16 | Raga facts from present-day Hindustani (Bhatkhande); rasa from Natyashastra only. | §11 |
+| D27 | 2026-12-16 | Links move only while hovered or selected; a resting map is calm. | §3.4 |
+| D28 | 2026-12-16 | Spoken beats named as the nearest standard bol; Amit can correct and it learns his sound. | §6 |
+| D29 | 2026-12-16 | Ragas show every layer that defines them; all layers editable in a raga lab. | §11 |

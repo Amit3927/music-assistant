@@ -1,6 +1,6 @@
 # Knowledge map: design spec
 
-Status: **draft, round 2** (round 1 scored: §1 §2 §5 §6 §7 §8 §9 = 10, §4 = 9, §3 = 7). Design only. No app code until Amit approves.
+Status: **draft, round 3** (locked: §1 §2 §4 §5 §6 §7 §8 §9 §12; open: §3, §4.4, new parts of §6, §11). Design only. No app code until Amit approves.
 Every round edits this file. Decisions go in [DECISIONS.md](DECISIONS.md).
 Section numbers (§1, §2 …) stay fixed so feedback can point at them.
 🔒 = locked (scored 9+); changed only if you reopen it.
@@ -113,7 +113,8 @@ moves, chosen so the body reads it the way the ear reads a raga:
 | adbhuta | spirals around the straight path | sparkles |
 | shanta | perfectly still, thin | none |
 
-Each rasa also keeps one fixed colour across the whole app, the same as its
+Links move only while you hover or select them; otherwise they hold their
+shape still, so a resting map is calm. Each rasa also keeps one fixed colour across the whole app, the same as its
 nodes, so you learn it once. Thickness = strength. The direction of travel
 along the line = the link's direction. A link with no feeling is a plain
 thin grey line.
@@ -235,7 +236,8 @@ of rest, like a cadence note (Western)`.
 - **Fixed palette**: the nine rasas, each with its colour:
   shringara (love), hasya (mirth), karuna (sorrow), raudra (fury),
   vira (courage), bhayanaka (fear), bibhatsa (disgust), adbhuta (wonder),
-  shanta (stillness).
+  shanta (stillness). The core Natyashastra names the first eight; shanta
+  is kept as the ninth and marked "8 + 1" wherever it's shown.
 - **Deeper palette**, for when you want precision: each rasa's lasting
   feeling (sthayi bhava: rati, hasa, shoka, krodha, utsaha, bhaya, jugupsa,
   vismaya, shama), the 33 passing feelings (vyabhichari bhavas: nirveda,
@@ -323,6 +325,10 @@ dimension engine of §4. The map adds no analysis of its own.
 your voice and splits it into **tones** (held pitches become swaras, using
 the same pitch tracker as Live) and **beats** (short sounds like "dha", "ta",
 a click of the tongue become strikes on the rhythm sculpture's three voices).
+Each spoken sound is named with the **nearest standard bol** (dha, dhin, na,
+tin, ta, te, ke, ka, ge, ghe …). If you can't make a sound the way it's
+written, click the bol and pick what you meant; the app remembers that *your*
+sound means that bol from then on.
 The result is a Moment with a swara line and a Pattern, linked together. No
 instrument needed.
 
@@ -412,60 +418,72 @@ The goal is "perfect 10" with as little re-reading as possible.
 
 ---
 
-## §10 Open questions for you (round 2)
+## §10 Open questions for you (round 3)
 
-Round 1 answers are folded in: sittings group their moments (§2), clip
-slider, stop and trim (§6), default lens (§4.3), feelings on links (§3.4),
-one shastra (§5.0), raga detail (§11), humming (§6), laptop only (§8).
+Round 2 answers are folded in: shanta as 8 + 1 (§5.1), raga facts from
+present-day Hindustani practice (§11), links move only when touched (§3.4),
+spoken beats named as the nearest bol and correctable (§6).
 
-1. **Shanta**: the core Natyashastra text lists **eight** rasas; shanta
-   appears only in some later versions of it. Keep shanta as the ninth
-   (marked as such), or stay strictly with eight?
-2. **Ragas and the one source**: ragas as we know them came after the
-   Natyashastra (it describes the older *jatis*). So raga facts (thaat,
-   vadi, pakad, prahar) would come from present-day Hindustani practice, the
-   Bhatkhande system the app already uses. Is that the "present-day
-   understanding" you meant?
-3. **Link motion**: should lit links move all the time, or move only while
-   you hover or select them, and otherwise hold their shape still?
-   (Proposal: move only when touched, so a resting map is calm.)
-4. **Hummed beats**: should they go into the Pattern screen's 12 kit lanes
-   (so "dha" can become a bass drum, "ta" a snare), or stay as the three
-   voices low / ring / click?
+1. **Unscored in round 2**: §3, §4.4 and the new parts of §6 had no score.
+   Are they fine (9+, lock them), or do you want changes?
+2. **Raga lab sound**: when you change a raga in the lab (§11.3), should it
+   play straight away (a short phrase over the tanpura), or only when you
+   press play?
+3. **Which ragas to start with**: all the ragas the app already knows (the
+   thaat-grouped list), or a smaller set you care about first?
 
 ---
 
 ## §11 Ragas in full detail
 
-A Raga node can be **opened** into its own small world, a *raga body*,
-built so that every visual means something physical:
+Raga facts come from present-day Hindustani practice (the Bhatkhande system
+the app already uses), since ragas came after the Natyashastra. Rasa
+references still come only from the Natyashastra (§5.0).
 
-- **Place**: each swara sits on a ring at its true distance from Sa (the
-  same circle as the swara wheel, so you already know it). Height is the
-  saptak: mandra below, madhya in the middle, taar above.
-- **Weight**: a swara's size and mass = how important it is. Vadi heaviest,
-  samvadi next; swaras left out of the raga are empty holes you can see but
-  not land on.
-- **Gravity**: resting swaras (nyas) are wells. Phrases bend toward them,
-  the way a path curves near a heavy body.
-- **Paths**: the aroha climbs as a rising spiral, the avaroha comes down as a
-  falling one. Crooked (vakra) movement shows as a path that turns back on
-  itself. The pakad is the brightest path.
-- **Ornaments as motion**: andolan (slow swing, like komal Re in Bhairav)
-  makes that swara visibly sway; meend is a smooth glide between bodies; a
-  kan is a small moon that touches a swara and leaves.
-- **Pure vs fretted**: each swara sits at its pure place, with a faint ghost
-  at the guitar's fret, so the gap is visible.
-- **Family and time**: in the raga lens, ragas of one thaat sit close; ragas
-  sharing many swaras attract. Time of day (prahar) is a dimension you can
-  put on an axis or a slice.
-- **You inside it**: your moments in that raga play as trails through the
-  raga body, so you see where you follow its paths and where you go your own
-  way. No judgement, just where you went.
+### §11.1 Everything that makes a raga
+
+Each of these is a separate layer you can switch on, explore and change:
+
+| Layer | What it is | How it looks in the raga body |
+|---|---|---|
+| **Swaras** | which of the 12 are used; komal / tivra | bodies on the circle at their true place |
+| **Varjit** | swaras left out (in aroha, avaroha or both) | empty holes |
+| **Jati** | how many swaras up and down (audav 5, shadav 6, sampurna 7) | counted by the bodies on each spiral |
+| **Aroha / avaroha** | the way up and the way down | rising and falling spirals |
+| **Vakra** | crooked movement that turns back | a spiral that loops back on itself |
+| **Vadi / samvadi** | the most and second most important swara | heaviest and second-heaviest bodies |
+| **Strong / weak** (bahutva / alpatva) | swaras dwelt on vs only touched | mass and glow |
+| **Nyas** | resting swaras where phrases end | gravity wells |
+| **Pakad / chalan** | the signature phrase and typical movements | the brightest paths |
+| **Shruti** | where exactly a swara sits (e.g. Yaman's Ga vs Bhairav's komal Re, slightly low) | tiny offset from the plain place, in cents |
+| **Ornaments** | andolan, meend, kan, gamak | sway, glide, touching moon, rapid shake |
+| **Register** | purvang (lower half) or uttarang (upper half) emphasis, and which saptak it lives in | where the mass sits, low or high |
+| **Thaat** | the parent scale family | the raga's neighbourhood in the raga lens |
+| **Prahar** | traditional time of day | a light from the side, like the sun at that hour |
+| **Close relatives** | ragas with the same swaras but other phrases (Bhupali / Deshkar, Marwa / Puriya / Sohini) | their bodies ghosted beside it; the phrases that tell them apart light up |
+| **Your playing** | your moments in this raga | your trails through the body |
+
+### §11.2 Explore
+
+- Turn layers on one at a time to learn what each one adds.
+- Click any swara to hear it over the tanpura; click a path to hear the phrase.
+- Put two ragas side by side, or one inside the other, and see what differs.
+
+### §11.3 Experiment: the raga lab
+
+Every layer is editable, right on the raga body:
+
+- Drag a swara to a new shruti, remove it, make it komal; move the weight
+  from one swara to another; draw a new pakad by dragging a path.
+- The body reshapes with physics as you change it, and the nearest known
+  ragas are shown by how close they sit: "this is now very close to
+  Bihag".
+- Save it, and it becomes **your own raga** on the map, linked to the one it
+  *grew from*. Your moments can use it like any other raga.
 
 ---
 
-## §12 Design rules (apply to every section)
+## §12 Design rules (apply to every section) 🔒
 
 From your round 1 notes: every action, graphic and detail follows logic,
 physics and practicality, with finesse.
