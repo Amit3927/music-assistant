@@ -232,6 +232,24 @@ If Smart App Control blocks a file inside `.venv` while installing or starting
 (a message naming a `.pyd` or `.dll`), copy the message and the file name;
 that's a different fix.
 
+### Updating to a new build
+
+Your recordings, songs, map, feedback and logs live in `data\` and are never touched by an update.
+
+1. Close the app (its PowerShell window).
+2. On GitHub click **Code → Download ZIP** (or download a build from **Releases**). Leave it in Downloads; there's no need to unblock or extract it.
+3. In PowerShell:
+
+   ```powershell
+   cd C:\music-assistant\music-assistant-main
+   .\.venv\Scripts\python.exe -m app.update
+   ```
+
+   It shows the build you have and the build in the ZIP, saves the current code in `backups\`, puts the new code in place, installs packages only if they changed, and checks the new build starts. If it doesn't, it puts the old one back by itself.
+4. Start the app as usual; the build number is at the top left.
+
+Going back a build: `.\.venv\Scripts\python.exe -m app.update --rollback`. A ZIP somewhere else: add its path after `app.update`. What changed in each build is in `CHANGELOG.md`.
+
 ### Getting a good signal from the laptop mic
 
 - **Let apps use the mic:** Settings → Privacy & security → Microphone → turn on
