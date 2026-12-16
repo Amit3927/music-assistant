@@ -59,6 +59,13 @@ def _num(v, lo=-1e15, hi=1e15):
     return min(hi, max(lo, x)) if np.isfinite(x) else None
 
 
+# Changes to map.db after the first release, oldest first. Never edit or remove a step
+# once it has shipped; add a new one (an ALTER TABLE, a new index...).
+MIGRATIONS: list[str] = [
+    "",   # 1: the tables in SCHEMA, as first shipped in build 23
+]
+
+
 class MapStore:
     def __init__(self, folder: Path):
         self.folder = Path(folder)
@@ -71,6 +78,14 @@ class MapStore:
         self.db.execute("PRAGMA journal_mode=WAL")
         self.db.execute("PRAGMA synchronous=NORMAL")
         self.db.executescript(SCHEMA)
+        self._migrate()
+
+    def _migrate(self) -> None:
+        """Bring an older map.db up to date, one numbered step at a time.
+        A future change to the tables adds a step to MIGRATIONS; nothing is ever lost."""
+        have = self.db.execute("PRAGMA user_version").fetchone()[0]
+        for n, sql in enumerate(MIGRATIONS[have:], start=have + 1):
+            self.db.executescript("BEGIN;" + sql + f";PRAGMA user_version={n};COMMIT;")
 
     # ---- reading ----
     def all(self) -> dict:
