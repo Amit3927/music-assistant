@@ -2,6 +2,7 @@ import * as THREE from './vendor/three.module.js';
 import { OrbitControls } from './vendor/OrbitControls.js';
 import { RASAS, RASA, KINDS, LINK_KINDS, DIMS, NODES, LINKS, BHAVAS, WORDS } from './data.js';
 import { initRaga } from './raga.js';
+import { buildNode } from './shapes.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -112,22 +113,10 @@ const BASE_R = { moment: 1.15, song: 1.4, pattern: 1.5, swara: 1.25, raga: 2.3, 
 const nodeGroup = new THREE.Group(); scene.add(nodeGroup);
 
 function makeMesh(n) {
-  const g = new THREE.Group(); g.userData.node = n;
-  const col = new THREE.Color('#ffffff');
-  if (n.kind === 'raga' || n.kind === 'taal') {
-    const m = new THREE.Mesh(GEO[n.kind], new THREE.MeshStandardMaterial({ color: col, wireframe: true, transparent: true }));
-    const core = new THREE.Mesh(new THREE.SphereGeometry(.8, 16, 12), new THREE.MeshStandardMaterial({ color: col, emissive: col, emissiveIntensity: .35, transparent: true }));
-    g.add(m, core); g.userData.mats = [m.material, core.material];
-  } else if (n.kind === 'sitting') {
-    const m = new THREE.Mesh(GEO.sitting, new THREE.MeshStandardMaterial({ color: col, transparent: true, opacity: .25, depthWrite: false }));
-    g.add(m); g.userData.mats = [m.material];
-    (n.children || []).forEach((_, i) => { const d = new THREE.Mesh(new THREE.SphereGeometry(.55, 12, 8), new THREE.MeshStandardMaterial({ color: '#dfe6f5', transparent: true })); d.position.set(Math.cos(i * 2.1) * 1.1, Math.sin(i * 2.1) * 1.1, 0); g.add(d); g.userData.mats.push(d.material); });
-  } else {
-    const mat = new THREE.MeshStandardMaterial({ color: col, transparent: true, side: n.kind === 'note' ? THREE.DoubleSide : THREE.FrontSide, roughness: .55, metalness: .05 });
-    if (n.kind === 'feeling') { mat.emissive = col.clone(); mat.emissiveIntensity = .9; }
-    const m = new THREE.Mesh(GEO[n.kind], mat); g.add(m); g.userData.mats = [mat];
-    if (n.kind === 'feeling') { const halo = new THREE.Mesh(new THREE.SphereGeometry(2.2, 20, 14), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .12, depthWrite: false })); g.add(halo); g.userData.halo = halo; }
-  }
+  const { g, R } = buildNode(THREE, n, 'sound');
+  g.userData.node = n; g.userData.mats = [];
+  g.traverse((o) => { if (o.material) { o.material.userData.base = o.material.opacity; g.userData.mats.push(o.material); } });
+  BASE_R[n.kind] = R;
   nodeGroup.add(g); n.mesh = g;
   n.pos = n.pos || new THREE.Vector3(); n.vel = new THREE.Vector3(); n.target = new THREE.Vector3();
 }
@@ -226,12 +215,10 @@ function paint() {
     let op = 1;
     if (selected.size && !lit.has(n.id)) op = .22;
     if (!inSlice(n)) op = Math.min(op, .1);
-    g.userData.mats.forEach((m, i) => {
-      if (n.kind === 'sitting' && i === 0) { m.color.copy(c); m.opacity = .25 * op; return; }
-      m.color.copy(c); if (m.emissive && (n.kind === 'feeling' || n.kind === 'raga' || n.kind === 'taal')) m.emissive.copy(c);
-      m.opacity = op; m.depthWrite = op > .5;
+    g.userData.mats.forEach((m) => {
+      m.color.copy(c); if (m.emissive) m.emissive.copy(c);
+      m.opacity = (m.userData.base ?? 1) * op; m.depthWrite = op > .5 && (m.userData.base ?? 1) > .5;
     });
-    if (g.userData.halo) { g.userData.halo.material.color.copy(c); g.userData.halo.material.opacity = .12 * op; }
   }
   updateLabels(true);
 }
@@ -914,8 +901,7 @@ function frameLoop() {
   physics();
   for (const n of nodes) if (n.mesh) {
     n.mesh.position.copy(n.pos);
-    if (n.kind === 'note') n.mesh.quaternion.copy(camera.quaternion);
-    if (n.kind === 'pattern') n.mesh.rotation.x = .9;
+    if (n.mesh.userData.billboard) n.mesh.quaternion.copy(camera.quaternion);
   }
   let i = 0;
   for (const n of nodes) {
