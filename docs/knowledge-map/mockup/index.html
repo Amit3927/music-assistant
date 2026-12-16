@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Knowledge map mockup</title>
+<meta name="claude:search" content="A clickable 3D mockup of a personal music knowledge map. Moments of playing, song parts, rhythm patterns, ragas, concepts, feelings and notes float as solid bodies in a dark space, placed by dimensions you drag onto the axes. Links appear only on hover or selection and show their feeling through shape and motion. Includes a capture card and an explorable raga body.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#06080d;--panel:#0d111a;--line:#222a3a;--ink:#e9e6dc;--dim:#a2a7b4;--acc:#f0b54a;--sel:#7fd7ff}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Jost,system-ui,sans-serif;overflow:hidden}
+button,input,select{font:inherit;color:inherit}
+button{background:#151b28;border:1px solid var(--line);border-radius:8px;padding:6px 11px;cursor:pointer;min-height:36px}
+button:hover{border-color:#3a4660}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--sel);outline-offset:2px}
+button.on{background:#2a2410;border-color:var(--acc);color:#ffe3a6}
+#app{display:grid;grid-template-columns:230px minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr) auto;height:100vh}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;padding:10px 14px;border-bottom:1px solid var(--line);background:var(--panel)}
+h1{font-size:19px;margin:0 8px 0 0;font-weight:600;letter-spacing:.2px}
+.slots{display:flex;flex-wrap:wrap;gap:6px}
+.slot{display:flex;align-items:center;gap:5px;border:1px dashed #33405a;border-radius:9px;padding:2px 4px 2px 7px;min-height:36px}
+.slot b{font-weight:600;color:var(--dim);font-size:13px}
+.slot.over{border-color:var(--acc);background:#1d1a10}
+.slot .chip{margin:0}
+.grow{flex:1}
+#rail{grid-row:2;border-right:1px solid var(--line);background:var(--panel);overflow:auto;padding:12px}
+#rail h2,#side h2,#raga h2{font-size:13px;font-weight:600;color:var(--dim);margin:14px 0 6px}
+#rail h2:first-child{margin-top:0}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid #2c3548;background:#121826;border-radius:999px;padding:4px 10px;margin:0 4px 6px 0;cursor:grab;font-size:13.5px;user-select:none;min-height:30px}
+.chip i{font-style:normal;color:var(--dim);font-size:12px}
+.chip.hot{border-color:var(--acc);box-shadow:0 0 0 1px #f0b54a55}
+.chip.used{background:#1b2333}
+.chip .sw{width:10px;height:10px;border-radius:50%}
+#stage{grid-row:2;position:relative;overflow:hidden}
+#gl{position:absolute;inset:0;display:block;width:100%;height:100%}
+#labels{position:absolute;inset:0;pointer-events:none}
+.lab{position:absolute;transform:translate(-50%,-50%);font-size:12.5px;color:#9aa3b6;white-space:nowrap}
+.lab.axis{color:#d9c89c;font-weight:600;font-size:13.5px}
+.lab.sw{color:#f2eee2;font-weight:600;font-size:14px;text-shadow:0 0 6px #000}
+#tip{position:absolute;pointer-events:none;background:#0c101acc;border:1px solid #2c3548;border-radius:8px;padding:5px 9px;font-size:13.5px;display:none;max-width:280px}
+#tip small{color:var(--dim);display:block}
+#handle{position:absolute;width:34px;height:34px;border-radius:50%;border:2px solid var(--acc);background:#1a160b;color:var(--acc);display:none;align-items:center;justify-content:center;cursor:crosshair;font-size:20px;padding:0;min-height:0}
+#ring{position:absolute;display:none;width:250px;height:250px;transform:translate(-50%,-50%)}
+#ring button{position:absolute;transform:translate(-50%,-50%);font-size:13px;padding:5px 9px;white-space:nowrap}
+#ring .dot{width:30px;height:30px;border-radius:50%;padding:0;min-height:0;border:2px solid #0006}
+#hint{position:absolute;left:10px;top:10px;font-size:12.5px;color:var(--dim);background:#0b0e16cc;border:1px solid var(--line);border-radius:8px;padding:6px 10px;max-width:min(560px,90%)}
+#hint kbd{font:inherit;color:var(--ink);border:1px solid #3a4660;border-radius:4px;padding:0 4px}
+#side{grid-row:2;border-left:1px solid var(--line);background:var(--panel);overflow:auto;padding:12px}
+#side .empty{color:var(--dim)}
+.kind{color:var(--dim);font-size:13px}
+.title{font-size:18px;font-weight:600;margin:2px 0 8px;line-height:1.25}
+.row{display:grid;grid-template-columns:96px minmax(0,1fr) 38px;gap:6px;align-items:center;font-size:13px;margin:3px 0}
+.bar{height:6px;background:#1c2433;border-radius:3px;overflow:hidden}
+.bar span{display:block;height:100%;background:#7f8dab}
+.row input[type=range]{width:100%}
+.lk{display:flex;gap:6px;align-items:center;font-size:13.5px;margin:4px 0}
+.lk .sw{width:9px;height:9px;border-radius:50%;flex:none}
+.lk button{padding:2px 8px;min-height:28px;font-size:12.5px}
+footer{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;padding:8px 14px;border-top:1px solid var(--line);background:var(--panel);font-size:13.5px}
+footer input[type=range]{width:160px}
+footer .note{color:var(--dim);margin-left:auto;font-size:12.5px}
+#capture,#pop{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:#0009;z-index:5}
+.card{background:#0f1420;border:1px solid #2c3548;border-radius:14px;padding:16px 18px;width:min(620px,94vw);max-height:92vh;overflow:auto;box-shadow:0 20px 60px #000a}
+.card h3{margin:0 0 2px;font-size:17px;font-weight:600}
+.card .from{color:var(--dim);font-size:13px}
+.strip{position:relative;margin:12px 0 4px;height:120px;border-radius:8px;overflow:hidden;border:1px solid #232c3d;cursor:crosshair;touch-action:none}
+.strip canvas{width:100%;height:100%;display:block}
+.trim{position:absolute;top:0;bottom:0;width:12px;background:#f0b54a;opacity:.9;cursor:ew-resize;border-radius:3px}
+.shade{position:absolute;top:0;bottom:0;background:#000b;pointer-events:none}
+.nbox{position:absolute;border:1.5px dashed #ff8f8f;background:#ff6b6b22;pointer-events:none}
+.nbox.out{background:repeating-linear-gradient(45deg,#000c 0 6px,#1a0b0b 6px 12px);border-style:solid}
+.f{display:grid;grid-template-columns:78px minmax(0,1fr);gap:8px;align-items:center;margin:9px 0}
+.f label{color:var(--dim);font-size:13.5px}
+.f input[type=text]{background:#0a0e16;border:1px solid #2c3548;border-radius:8px;padding:8px 10px;width:100%;font-size:16px}
+.rasas{display:flex;flex-wrap:wrap;gap:6px}
+.rasas button{width:34px;height:34px;border-radius:50%;padding:0;min-height:0;border:2px solid transparent}
+.rasas button.on{border-color:#fff}
+.sugg{background:#0a0e16;border:1px solid #2c3548;border-radius:8px;padding:8px 10px;margin-top:6px;font-size:14px;display:none}
+.sugg .opt{display:inline-flex;gap:5px;align-items:center;border:1px solid #2c3548;border-radius:8px;padding:3px 8px;margin:3px 4px 3px 0;cursor:pointer;background:#121826}
+.sugg .opt.on{border-color:var(--acc)}
+.sugg .src{color:var(--dim);font-size:12.5px;margin-top:4px}
+.sugg .acts{display:flex;gap:6px;margin-top:8px;flex-wrap:wrap}
+.dots{display:flex;gap:5px}.dots button{width:22px;height:22px;border-radius:50%;padding:0;min-height:0}
+.dots button.on{background:var(--acc);border-color:var(--acc)}
+.acts2{display:flex;justify-content:flex-end;gap:8px;margin-top:12px;flex-wrap:wrap}
+.primary{background:#3a2c0b;border-color:var(--acc);color:#ffe3a6}
+.tag{display:inline-flex;gap:6px;align-items:center;border:1px dotted #6c7890;border-radius:8px;padding:3px 8px;font-size:13.5px}
+#raga{position:absolute;inset:0;display:none;grid-template-columns:250px minmax(0,1fr) 270px;background:var(--bg);z-index:3}
+#raga .pl{border-right:1px solid var(--line);background:var(--panel);padding:12px;overflow:auto}
+#raga .pr{border-left:1px solid var(--line);background:var(--panel);padding:12px;overflow:auto;font-size:14px}
+#raga .st{position:relative;overflow:hidden}
+#rgl{position:absolute;inset:0;width:100%;height:100%}
+#rlabels{position:absolute;inset:0;pointer-events:none}
+.ly{display:flex;align-items:center;gap:8px;margin:3px 0;font-size:14px}
+.ly input{width:18px;height:18px}
+.ly small{color:var(--dim)}
+.near div{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px;font-size:14px;margin:3px 0}
+.pr p{margin:6px 0;color:#cfd3dc}
+@media (max-width:900px){
+ #app{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto auto auto}
+ #rail{grid-row:3;border-right:0;border-top:1px solid var(--line);max-height:120px}
+ #side{grid-row:4;border-left:0;border-top:1px solid var(--line);max-height:170px}
+ #stage{grid-row:2}footer{grid-row:5}
+ #raga{grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+ #raga .pl,#raga .pr{max-height:150px}
+}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+ <header>
+  <h1>Knowledge map</h1>
+  <div class="slots" id="slots"></div>
+  <span class="grow"></span>
+  <button id="allLinks" title="Show all links (L)">Links</button>
+  <label style="display:flex;gap:6px;align-items:center;font-size:13.5px">Reach
+   <select id="reach"><option>1</option><option>2</option><option>3</option></select></label>
+  <button id="mapBtn" class="primary">◆ Map</button>
+ </header>
+ <aside id="rail"></aside>
+ <main id="stage">
+  <canvas id="gl"></canvas>
+  <div id="labels"></div>
+  <div id="tip"></div>
+  <button id="handle" aria-label="Drag to another node to link">+</button>
+  <div id="ring"></div>
+  <div id="hint"><button id="hintX" aria-label="Hide help" style="float:right;min-height:24px;padding:0 7px;margin:0 0 4px 8px">✕</button>Hover a node to see its links. Click to select, <kbd>Shift</kbd>-click to add. Drag a node to nudge it, <kbd>P</kbd> pins it. Drag the <b style="color:var(--acc)">+</b> handle onto another node to link. <kbd>L</kbd> all links, <kbd>M</kbd> map a moment, double-click a raga to open it, <kbd>Ctrl Z</kbd> undo.</div>
+ </main>
+ <aside id="side"><p class="empty">Select a node to see what it holds.</p></aside>
+ <footer>
+  <span>Slice</span><b id="sliceName">none</b>
+  <input type="range" id="sliceAt" min="0" max="100" value="50" aria-label="Slice position">
+  <label style="display:flex;gap:6px;align-items:center">width <input type="range" id="sliceW" min="5" max="100" value="30" aria-label="Slice width"></label>
+  <span id="kinds" style="display:flex;flex-wrap:wrap;gap:4px"></span>
+  <span class="note">Sample data. Mockup 1 for spec §3, §4, §6, §11.</span>
+ </footer>
+ <section id="raga" aria-label="Raga body">
+  <div class="pl">
+   <button id="rBack">← Back to the map</button>
+   <div style="font-size:20px;margin:12px 0 2px;font-weight:600" id="rName">Yaman</div>
+   <div class="kind" id="rMeta"></div>
+   <select id="rPick" aria-label="Raga" style="margin:8px 0;width:100%"></select>
+   <h2>Layers</h2>
+   <div id="rLayers"></div>
+  </div>
+  <div class="st"><canvas id="rgl"></canvas><div id="rlabels"></div></div>
+  <div class="pr">
+   <h2 style="margin-top:0">Hear it</h2>
+   <div style="display:flex;flex-wrap:wrap;gap:6px"><button id="pA">Aroha</button><button id="pV">Avaroha</button><button id="pP">Pakad</button><button id="pS">Stop</button></div>
+   <h2>Raga lab</h2>
+   <div id="lab"><p class="empty" style="color:var(--dim)">Click any swara, or any empty place on the circle, to change it.</p></div>
+   <h2>Sits closest to</h2>
+   <div class="near" id="near"></div>
+   <button id="rSave" style="margin-top:10px">Save as my raga</button>
+   <div id="rInfo"></div>
+  </div>
+ </section>
+</div>
+
+<div id="capture" role="dialog" aria-modal="true" aria-labelledby="capT">
+ <div class="card">
+  <h3 id="capT">◆ Map this moment</h3>
+  <div class="from" id="capFrom">from: Live · 18:42 · Yaman · Sa = D</div>
+  <div class="strip" id="strip"><canvas id="spec" width="1200" height="240"></canvas></div>
+  <div style="display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center;font-size:13.5px">
+   <label style="display:flex;gap:6px;align-items:center">reach back <input type="range" id="len" min="2" max="120" value="8"> <b id="lenV">8 s</b></label>
+   <button id="rec">● Start</button>
+   <button id="takeOut" disabled>take out the boxed noise</button>
+   <span style="color:var(--dim)">Drag the gold edges to trim. Drag on the strip to box a noise.</span>
+  </div>
+  <div class="f"><label for="cTitle">title</label><input type="text" id="cTitle" value="tivra Ma kept pulling up"></div>
+  <div class="f"><label>feeling</label><div>
+   <div class="rasas" id="cRasa"></div>
+   <input type="text" id="cWord" placeholder="+ your word" style="margin-top:8px" autocomplete="off">
+   <div class="sugg" id="sugg"></div></div></div>
+  <div class="f"><label>intensity</label><div class="dots" id="cInt"></div></div>
+  <div class="f"><label>link to</label><div style="display:flex;flex-wrap:wrap;gap:6px" id="cLinks"></div></div>
+  <div class="f"><label for="cNote">note</label><input type="text" id="cNote" placeholder="optional"></div>
+  <div class="acts2"><button id="cCancel">Cancel</button><button id="cSave" class="primary">Save</button><button id="cSaveOpen">Save &amp; show on map</button></div>
+ </div>
+</div>
+
+<div id="pop"><div class="card" id="popCard"></div></div>
+
+<script type="module" src="map.js"></script>
+</body>
+</html>

@@ -17,6 +17,7 @@ import { ChordView } from './chords.js';
 import { PatternView } from './pattern.js';
 import { Fretboard, TUNINGS } from './fretboard.js';
 import { Practice } from './practice.js';
+import { initKnowledge } from './map/index.js';
 
 const $ = id => document.getElementById(id);
 const api = async (path, body) => {
@@ -314,6 +315,10 @@ async function init() {
   // ---- practice: a clickable neck and keyboard with questions ----
   const practice = new Practice($('practice'));
   $('practice-toggle').onclick = () => practice.open(!practice.isOpen());
+  // ---- knowledge map: its own screen, and ◆ Map on every screen ----
+  const km = initKnowledge({ songPanel });
+  $('map-toggle').onclick = () => (km.map.isOpen() ? km.map.close() : km.map.open().catch(e => status('The map could not open: ' + e.message)));
+  $('map-capture').onclick = () => km.capture.open();
 
   if (!listening) status('Press Start listening, then play. The space bar marks sam; F D S or J K L tap low, ring and click.');
 }

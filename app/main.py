@@ -17,28 +17,47 @@ from . import stems
 from .dsp import HOP, NBANDS, N_HARM, band_centers, DB_CEIL, DB_FLOOR
 from .feedback import Feedback
 from .library import Library
+from .knowledge import MapStore
 from .live import LiveEngine
+from .map_api import Timings, make_router, setup_logging, log
 
 ROOT = Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-16 build 22"
+VERSION = "2026-12-16 build 24"
 app = FastAPI(title="Music Assistant")
+
+
+timings = Timings()
+setup_logging(DATA)
 
 
 @app.middleware("http")
 async def no_stale_pages(request, call_next):
     # The page's scripts must always match the engine. Browsers otherwise keep
     # old copies of the JavaScript after an update, even across reloads.
-    response = await call_next(request)
+    import time as _t
+    t0 = _t.perf_counter()
+    try:
+        response = await call_next(request)
+    except Exception:
+        log.exception("server error on %s %s", request.method, request.url.path)
+        raise
+    if request.url.path.startswith("/api/"):
+        ms = (_t.perf_counter() - t0) * 1000
+        timings.add(request.method, request.url.path, ms, response.status_code)
+        if response.status_code >= 500 or ms > 2000:
+            log.warning("%s %s took %.0f ms (status %s)", request.method, request.url.path, ms, response.status_code)
     if not request.url.path.startswith("/api/library/"):
         response.headers["Cache-Control"] = "no-store"
     return response
 engine = LiveEngine(DATA)
 library = Library(DATA / "library")
 feedback = Feedback(DATA / "feedback")
+mapstore = MapStore(DATA / "map")
+app.include_router(make_router(mapstore, engine, timings, DATA))
 
 
 class StartReq(BaseModel):

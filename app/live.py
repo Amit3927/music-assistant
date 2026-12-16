@@ -99,6 +99,11 @@ class LiveEngine:
         # the last minutes of frames, for the pattern analyser (memory only)
         self.history: deque = deque(maxlen=int(48000 / HOP * 600))
         self.hist_lock = threading.Lock()
+        # the last few minutes of raw audio, so the map can keep a clip of what you just played
+        self.audio: deque = deque()
+        self.audio_n = 0
+        self.audio_keep_s = 180.0
+        self.audio_lock = threading.Lock()
         self.device = None
         self._calib: list | None = None
         self.dropped = 0
@@ -346,6 +351,7 @@ class LiveEngine:
             with self.rec_lock:
                 if self.recorder is not None:
                     self.recorder.write(block)
+            self._keep_audio(block)
             pending = np.concatenate([pending, block])
             while len(pending) >= HOP:
                 hop, pending = pending[:HOP], pending[HOP:]
@@ -399,9 +405,29 @@ class LiveEngine:
             "rms": np.array([r[4] for r in rows], np.float32),
         }
 
+    def _keep_audio(self, block: np.ndarray):
+        with self.audio_lock:
+            self.audio.append(block)
+            self.audio_n += len(block)
+            keep = int(self.sr * self.audio_keep_s)
+            while self.audio and self.audio_n - len(self.audio[0]) >= keep:
+                self.audio_n -= len(self.audio.popleft())
+
+    def recent_audio(self, seconds: float) -> np.ndarray | None:
+        """The last `seconds` of mono audio at self.sr (at most audio_keep_s)."""
+        with self.audio_lock:
+            if not self.audio:
+                return None
+            x = np.concatenate(list(self.audio))
+        n = int(max(0.2, min(self.audio_keep_s, seconds)) * self.sr)
+        return x[-n:]
+
     def clear_history(self):
         with self.hist_lock:
             self.history.clear()
+        with self.audio_lock:
+            self.audio.clear()
+            self.audio_n = 0
 
     # ---- gate ----
     def set_gate(self, db: float):

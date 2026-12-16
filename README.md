@@ -148,6 +148,19 @@ The **Practice** button at the top opens a guitar neck and a keyboard you play w
 - **raga walk**: click the raga up from Sa to Sa above and back down; the walked notes stay lit.
 
 During a question the neck and keys are blank except Sa, which keeps its ring. After an answer every place the note lives lights up with its name. Options: only the raga's notes, any octave counts, frets 0–5 / 0–12 / 0–15, names as swara, C D E or both. A right answer moves on by itself; "show me" gives the answer; N or Space asks the next one, R plays it again, Esc closes. The count (right on the first try) is for this sitting only and isn't saved.
+## Knowledge map
+
+A 3D map of what you play, hear and think, linked in one place. The design is in `docs/knowledge-map/SPEC.md`.
+
+- **◆ Map** (top of every screen, or press **M**): saves the last seconds of playing as a moment. Drag the slider for how far back (it stops where you pressed stop), draw a box on the strip to cut noise, pick a feeling (the nine rasas) or type your own word and take a suggestion from the Natyashastra. The raga, pitch, cycle and loudness come from the analysis already running; nothing is worked out twice.
+- **Knowledge map** (top bar): every moment, pattern, raga, concept, feeling and note as a shape drawn from its own sound. Drag dimension chips onto X, Y, Z, colour, size and slice; make your own dimensions, also from formulas. Links stay hidden until you hover or select; drag the **+** handle onto another node to link, **L** shows all of them. Double-click a raga to open its body and the raga lab.
+- Everything is saved on this laptop in `data\map\` (`map.db`, clips in `clips\`). "Export as Markdown" writes one file per node with `[[links]]`, so the folder opens in Obsidian.
+
+## Finding problems
+
+- **Ctrl+Shift+D** opens a debug panel: live frames per second, the engine's state, how long the map takes to draw, the slowest server calls and the latest page errors.
+- Every server error, slow call (over 2 s) and page error goes to `data\logs\app.log`. Send that file when something breaks.
+- In the browser console (F12), `ma.map`, `ma.data` and `ma.timings` show the map's live state.
 
 ## Recording
 
@@ -278,7 +291,8 @@ it opened, or the reason it couldn't open one.
 - **Tuner**: the Tuner button opens a guitar tuner (standard, drop, open and lowered tunings, A4 reference adjustable). It finds the nearest string, or click a string to tune only that one.
 - **Feedback mode**: click "feedback", then click any part of the app and write the change you want (Ctrl+V pastes a screenshot). Notes are saved in `data\feedback\requests.md`; send that file to Claude or use "copy all".
 - WASAPI inputs open in exclusive mode first, which takes the sound straight from the driver and skips Windows voice effects (noise suppression, Voice Clarity) that fade a sustained guitar out. Other apps cannot use the mic while the app listens this way. The status line shows "exclusive mode" or "shared mode".
-- Tests: `.\.venv\Scripts\python.exe -m pytest`, `node tests/periodicity.test.mjs` and `node tests/chords.test.mjs`.
+- Tests: `.\.venv\Scripts\python.exe -m pytest`, and `node tests/<name>.test.mjs` for each file in `tests` (`kmap.test.mjs` covers the map's physics, formulas and word suggestions).
+- The knowledge map: `app/knowledge.py` (storage, noise cutting) and `app/map_api.py` (its routes, timings, log); `web/js/map/` (one file per part: view, physics, links, shapes, values, capture, raga body, store) and `web/js/debug.js`.
 
 ## Not in v0 yet
 
