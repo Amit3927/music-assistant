@@ -29,14 +29,15 @@ const fmtT = s => { s = Math.max(0, s); const m = Math.floor(s / 60); return `${
 // History of one source: spectrum rows, arrival times, f0 and the takes.
 class History {
   constructor() { this.clear(); }
-  clear() { this.rows = []; this.times = []; this.f0 = []; this.takes = []; this.base = 0; }
+  clear() { this.rows = []; this.times = []; this.f0 = []; this.extra = []; this.takes = []; this.base = 0; }
   get length() { return this.rows.length; }
-  push(spec, f0, ms) {
+  // extra = { rms, conf, ot } for the note view
+  push(spec, f0, ms, extra) {
     if (!this.rows.length || ms - this.times[this.times.length - 1] > 1500) this.takes.push(this.base + this.rows.length);
-    this.rows.push(spec); this.times.push(ms); this.f0.push(f0);
+    this.rows.push(spec); this.times.push(ms); this.f0.push(f0); this.extra.push(extra);
     if (this.rows.length > MAX_FRAMES) {
       const cut = 4400;
-      this.rows.splice(0, cut); this.times.splice(0, cut); this.f0.splice(0, cut);
+      this.rows.splice(0, cut); this.times.splice(0, cut); this.f0.splice(0, cut); this.extra.splice(0, cut);
       this.base += cut;
       this.takes = this.takes.filter(t => t >= this.base);
     }
@@ -52,6 +53,7 @@ export class Spectrogram {
     this.lut = lut();
     this.range = [60, 5000];
     this.showSong = false;
+    this.mode = localStorage.getItem('spec.mode') || 'notes';   // 'notes' | 'heat'
     this.hist = { you: new History(), song: new History() };
     this.follow = true;
     this.viewLen = LIVE_COLS;     // frames across the width
@@ -81,7 +83,8 @@ export class Spectrogram {
   push(f) {
     const h = this.hist[f.src];
     if (!h || !f.spec) return;
-    h.push(f.spec.slice ? f.spec.slice() : Uint8Array.from(f.spec), f.f0, performance.now());
+    const ot = Array.isArray(f.ot) ? f.ot.filter(o => o && o[0] >= 2 && o[0] <= 8 && o[1] > -70).map(o => [o[0], o[1]]) : null;
+    h.push(f.spec.slice ? f.spec.slice() : Uint8Array.from(f.spec), f.f0, performance.now(), { rms: f.rms, conf: f.conf || 0, ot });
     if (this.follow) this.dirty = true;
     this.updateBar();
   }
@@ -217,12 +220,15 @@ export class Spectrogram {
       const h = this.hist[src];
       // the song lane lines up by arrival time with yours
       const hEnd = src === 'you' ? end : h.length - (this.hist.you.length - end);
-      ctx.imageSmoothingEnabled = true;
-      ctx.drawImage(this.paint(h, hEnd, len, rowA, rowB), 0, y0, W, lh);
-      this.drawGrid(y0, lh, W);
+      if (this.mode === 'notes') this.drawNotes(h, hEnd, len, y0, lh, W);
+      else {
+        ctx.imageSmoothingEnabled = true;
+        ctx.drawImage(this.paint(h, hEnd, len, rowA, rowB), 0, y0, W, lh);
+        this.drawGrid(y0, lh, W);
+      }
       this.drawTakes(h, hEnd, len, y0, lh, W);
       const f0 = this.follow ? h.f0[h.length - 1] : 0;
-      if (f0 > 0) this.drawHarmonics(f0, y0, lh, W);
+      if (f0 > 0 && this.mode !== 'notes') this.drawHarmonics(f0, y0, lh, W);
       ctx.fillStyle = src === 'you' ? '#ffb070' : '#7fc8ff';
       ctx.font = `${11 * dpr}px system-ui`;
       ctx.fillText(src === 'you' ? 'you' : 'song', 6 * dpr, y0 + 14 * dpr);
@@ -303,7 +309,8 @@ export class Spectrogram {
   drawCursor(lh, W, H, end, len) {
     const { ctx } = this;
     const yPix = this.mouse.y * H, xPix = this.mouse.x * W;
-    const within = 1 - ((yPix % lh) / lh);
+    const ph = this.mode === 'notes' ? lh - Math.min(70 * devicePixelRatio, lh * 0.28) : lh;
+    const within = Math.max(0, 1 - ((yPix % lh) / ph));
     const f = this.range[0] * Math.pow(this.range[1] / this.range[0], within);
     ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.setLineDash([4, 4]);
     ctx.beginPath(); ctx.moveTo(0, yPix); ctx.lineTo(W, yPix); ctx.moveTo(xPix, 0); ctx.lineTo(xPix, H); ctx.stroke(); ctx.setLineDash([]);
@@ -320,4 +327,115 @@ export class Spectrogram {
   }
 
   setRange(lo, hi) { this.range = [lo, hi]; this.dirty = true; }
+  setMode(m) { this.mode = m; localStorage.setItem('spec.mode', m); this.dirty = true; }
+
+  // ---- note view: notes as bars on swara rows, overtones above, 5-band energy below ----
+  drawNotes(h, end, len, y0, lh, W) {
+    const { ctx } = this, dpr = devicePixelRatio;
+    const stripH = Math.min(70 * dpr, lh * 0.28);   // keep in step with drawCursor
+    const nh = lh - stripH;
+    ctx.fillStyle = '#07070f'; ctx.fillRect(0, y0, W, lh);
+    this.drawGrid(y0, nh, W);
+    const cols = Math.max(1, Math.min(Math.round(len), Math.round(W / (2 * dpr))));
+    const per = len / cols, cw = W / cols, start = end - len;
+    const sa = saHz(), n = meta.bands;
+    const yOf = f => y0 + nh * (1 - this.yFrac(f));
+    const bandOf = f => Math.round((n - 1) * Math.log(f / FMIN) / Math.log(FMAX / FMIN));
+    const BANDS = [['low', 40, 150, '#ff6b6b'], ['body', 150, 500, '#ffb84d'], ['mid', 500, 2000, '#7ee081'], ['presence', 2000, 5000, '#5cc8ff'], ['air', 5000, 12000, '#c39bff']]
+      .map(([name, a, b, col]) => ({ name, a: bandOf(a), b: bandOf(b), col }));
+    const energy = BANDS.map(() => new Float32Array(cols));
+    // pass 1: per column pick the loudest frame; collect notes, overtones and peaks
+    const colsData = [];
+    for (let c = 0; c < cols; c++) {
+      const a = Math.floor(start + c * per), b = Math.max(a + 1, Math.floor(start + (c + 1) * per));
+      let best = -1, bestRms = -999;
+      for (let i = Math.max(0, a); i < Math.min(b, h.length); i++) {
+        const e = h.extra[i];
+        const r = e ? e.rms : -99;
+        if (r > bestRms) { bestRms = r; best = i; }
+      }
+      colsData.push(best);
+      if (best < 0) continue;
+      const row = h.rows[best];
+      BANDS.forEach((B, k) => { let s = 0; for (let j = B.a; j <= B.b; j++) s += row[j]; energy[k][c] = s / (B.b - B.a + 1) / 255; });
+    }
+    // chord tones: strong spectral peaks drawn as faint dots coloured by their swara (shows notes played together)
+    const rowA = bandOf(this.range[0]), rowB = bandOf(this.range[1]);
+    for (let c = 0; c < cols; c++) {
+      const i = colsData[c]; if (i < 0) continue;
+      const row = h.rows[i];
+      let top = 0; for (let j = rowA; j <= rowB; j++) if (row[j] > top) top = row[j];
+      if (top < 90) continue;
+      for (let j = Math.max(1, rowA); j < Math.min(n - 1, rowB); j++) {
+        const v = row[j];
+        if (v < top - 40 || v < 70 || v <= row[j - 1] || v < row[j + 1]) continue;
+        const f = FMIN * Math.pow(FMAX / FMIN, j / (n - 1));
+        const p = nearest(1200 * Math.log2(f / sa));
+        const inside = state.allowed.has(p.idx);
+        const a = 0.2 + 0.5 * (v - (top - 40)) / 40;
+        ctx.fillStyle = inside ? `rgba(120,200,255,${a})` : `rgba(255,90,110,${a})`;
+        ctx.fillRect(c * cw, yOf(f) - 1.5 * dpr, Math.max(dpr, cw), 3 * dpr);
+      }
+    }
+    // notes: segments of frames sharing the same swara
+    const segs = [];
+    let cur = null;
+    for (let c = 0; c < cols; c++) {
+      const i = colsData[c];
+      const e = i >= 0 ? h.extra[i] : null;
+      const f0 = i >= 0 ? h.f0[i] : 0;
+      if (!(f0 > 0 && e && e.conf > 0.7 && e.rms > -62)) { cur = null; continue; }
+      const p = nearest(1200 * Math.log2(f0 / sa));
+      const key = p.idx + ':' + p.octave;
+      if (!cur || cur.key !== key || c - cur.c1 > 1) { cur = { key, p, c0: c, c1: c, pts: [], ot: {} }; segs.push(cur); }
+      cur.c1 = c;
+      cur.pts.push([c, f0, e.rms]);
+      if (e.ot) for (const [k, db] of e.ot) cur.ot[k] = Math.max(cur.ot[k] ?? -99, db);
+    }
+    ctx.font = `${10 * dpr}px system-ui`;
+    for (const s of segs) {
+      const inside = state.allowed.has(s.p.idx);
+      const col = inside ? (s.p.idx === 0 ? '255,255,255' : '255,180,90') : '255,80,100';
+      // overtones: thin bars at k × f0, brightness from their level
+      for (const [c, f0, rms] of s.pts) {
+        for (let k = 2; k <= 8; k++) {
+          const f = f0 * k; if (f > this.range[1]) break; if (f < this.range[0]) continue;
+          ctx.fillStyle = `rgba(${col},0.16)`;
+          ctx.fillRect(c * cw, yOf(f) - 0.6 * dpr, cw + 0.5, 1.2 * dpr);
+        }
+        const th = (2 + 12 * Math.max(0, Math.min(1, (rms + 62) / 45))) * dpr;
+        ctx.fillStyle = `rgba(${col},0.95)`;
+        ctx.fillRect(c * cw, yOf(f0) - th / 2, cw + 0.5, th);
+      }
+      const w = (s.c1 - s.c0 + 1) * cw;
+      if (w > 18 * dpr) {
+        const f0 = s.pts[0][1];
+        ctx.fillStyle = `rgba(${col},1)`;
+        ctx.fillText(label(s.p.idx, s.p.octave), s.c0 * cw + 2 * dpr, yOf(f0) - 9 * dpr);
+        if (w > 40 * dpr) {
+          ctx.fillStyle = `rgba(${col},0.75)`;
+          for (let k = 2; k <= 8; k++) {
+            const f = f0 * k; if (f > this.range[1]) break; if (f < this.range[0]) continue;
+            const db = s.ot[k]; if (db === undefined || db < -60) continue;
+            ctx.fillText(k + '×', s.c0 * cw + 2 * dpr, yOf(f) - 2 * dpr);
+          }
+        }
+      }
+    }
+    // energy strip
+    const sy = y0 + nh, rh = stripH / BANDS.length;
+    ctx.fillStyle = '#0b0b16'; ctx.fillRect(0, sy, W, stripH);
+    BANDS.forEach((B, k) => {
+      const by = sy + k * rh;
+      ctx.fillStyle = B.col;
+      for (let c = 0; c < cols; c++) {
+        const v = Math.max(0, energy[k][c] - 0.15) / 0.6;
+        const bh = Math.min(1, v) * (rh - 1);
+        if (bh > 0.3) ctx.fillRect(c * cw, by + rh - bh, cw + 0.5, bh);
+      }
+      ctx.fillStyle = 'rgba(0,0,0,0.55)'; ctx.fillRect(0, by, 58 * dpr, rh);
+      ctx.fillStyle = B.col; ctx.font = `${Math.min(10 * dpr, rh - 1)}px system-ui`;
+      ctx.fillText(B.name, 4 * dpr, by + rh - 2);
+    });
+  }
 }

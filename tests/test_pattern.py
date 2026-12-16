@@ -119,6 +119,10 @@ def test_groove_in_seven_beat_grid_cycle_and_lanes():
     for t, k in ev:
         if k in ("kick", "snare"):
             assert any(abs(h[0] - t) < 0.05 and h[1] == k for h in r["hits"]), (t, k)
+    # attacks (used by Dissect for timing) sit within a few ms of every strike
+    at = np.array([a[0] for a in r["attacks"]["drums"]])
+    strikes = sorted({t for t, _ in ev})
+    assert all(min(abs(at - t)) < 0.03 for t in strikes)
 
 
 def test_notes_and_texture_of_a_pitched_layer():

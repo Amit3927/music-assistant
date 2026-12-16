@@ -15,6 +15,7 @@ import { initFeedback } from './feedback.js';
 import { Tuner } from './tuner.js';
 import { ChordView } from './chords.js';
 import { PatternView } from './pattern.js';
+import { Fretboard, TUNINGS } from './fretboard.js';
 
 const $ = id => document.getElementById(id);
 const api = async (path, body) => {
@@ -47,6 +48,8 @@ async function init() {
 
   const spec = new Spectrogram($('spec'), $('spec-readout'), { live: $('spec-live'), take: $('spec-take'), all: $('spec-all'), clear: $('spec-clear'), scrub: $('spec-scrub'), info: $('spec-info') });
   spec.setRange(60, 5000);
+  $('spec-mode').value = spec.mode;
+  $('spec-mode').onchange = e => spec.setMode(e.target.value);
   const trail = new RagaTrail($('trail'), { swara: $('now-swara'), detail: $('now-detail'), needle: $('needle') });
   const ot = new Overtones($('ot'));
   const mandala = new Mandala($('mandala'), () => { $('raga').value = 'Custom'; persist(); });
@@ -55,6 +58,7 @@ async function init() {
   const track = new TrackView({ ladder: $('track-ladder'), chords: $('track-prog'), counts: $('track-counts') });
   $('track-clear').onclick = () => track.clear();
   mandala.nowEl = $('wheel-now');
+  mandala.histCanvas = $('wheel-hist');
   let shape = null;
   const chords = new ChordView($('chord'), c => { mandala.setChord(c); if (c && c.src === 'you') { track.addChord(c); shape && shape.addChord(c); } });
   const views = [spec, trail, ot];
@@ -87,6 +91,21 @@ async function init() {
   const showRaga = () => { $('trail-raga').textContent = `${state.raga} · ${[...state.allowed].sort((a, b) => a - b).length} notes · green = play here, ✕ = off-limits`; };
   onSettings(showRaga); showRaga();
   const tr = $('trail-range');
+  // raga map: fretboard (default) or the swara lanes
+  const fret = new Fretboard($('fret'));
+  for (const name of Object.keys(TUNINGS)) $('fret-tuning').add(new Option(name, name));
+  $('fret-tuning').value = fret.tuning;
+  $('fret-tuning').onchange = e => fret.setTuning(e.target.value);
+  let trailKind = localStorage.getItem('trail.kind') || 'fret';
+  const syncKind = () => {
+    $('trail-kind').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === trailKind));
+    $('fret').classList.toggle('hidden', trailKind !== 'fret'); $('fret-tuning').classList.toggle('hidden', trailKind !== 'fret');
+    $('trail').classList.toggle('hidden', trailKind === 'fret'); $('trail-range').classList.toggle('hidden', trailKind === 'fret');
+    $('trail-raga').classList.toggle('hidden', trailKind === 'fret');
+    fret.dirty = true;
+  };
+  $('trail-kind').onclick = e => { if (!e.target.dataset.v) return; trailKind = e.target.dataset.v; localStorage.setItem('trail.kind', trailKind); syncKind(); window.dispatchEvent(new Event('resize')); };
+  syncKind();
   const syncRange = () => tr.querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === trail.view));
   tr.onclick = e => { if (!e.target.dataset.v) return; trail.setView(e.target.dataset.v); syncRange(); };
   syncRange();
