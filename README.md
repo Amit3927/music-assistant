@@ -136,6 +136,19 @@ The **Pattern** panel shows how a piece is built, cycle by cycle (avartan by ava
 - **Marks**: drag across the grid to mark a stretch, name it and give it a colour. Marks are saved with the song (`data/library/<song>/pattern_user.json`; live marks in `data/pattern/`) and listed on the right; ⟲ loops that stretch.
 - **Fixing the kit**: which kit piece a hit is gets guessed from where it sits in pitch, how noisy or pitched it is and how long it rings, so close pieces get mixed up. Right-click a dot to move it to the right piece or remove it; shift-click an empty cell to add one. Your fixes are saved too. The kit comes from the drums stem when the song was split, otherwise from the full mix (less clear).
 
+## Practice (no guitar needed)
+
+The **Practice** button at the top opens a guitar neck and a keyboard you play with the mouse, or with the computer keys (A W S E D F T G Y H U J K go up from Sa). Everything uses the Sa, raga and tuning chosen at the top. Notes sound as a plucked string or a soft key; **tanpura** adds a Sa–Pa drone so you hear each note against Sa.
+
+- **explore**: click anything to hear it and see its name, how far it is from Sa, and every other place on the neck where the same note lives. "show the raga" lights the raga's notes and crosses the others.
+- **find it**: a swara is named; click a place where it lives.
+- **name it**: a place on the neck or a key lights up and sounds; pick its name.
+- **by ear**: Sa sounds, then a mystery note; click where it is.
+- **steps**: the first note is shown and sounds, then a second; click where it went. The answer says the step in plain numbers (up 4, down 1).
+- **raga walk**: click the raga up from Sa to Sa above and back down; the walked notes stay lit.
+
+During a question the neck and keys are blank except Sa, which keeps its ring. After an answer every place the note lives lights up with its name. Options: only the raga's notes, any octave counts, frets 0–5 / 0–12 / 0–15, names as swara, C D E or both. A right answer moves on by itself; "show me" gives the answer; N or Space asks the next one, R plays it again, Esc closes. The count (right on the first try) is for this sitting only and isn't saved.
+
 ## Recording
 
 The round button in the top right records you, quietly, with no questions.

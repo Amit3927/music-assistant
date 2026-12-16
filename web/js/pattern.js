@@ -159,7 +159,7 @@ export class PatternView {
   async ensure3d() {
     if (this.p3d || this.loading3d) return;
     this.loading3d = true;
-    const { Pattern3D } = await import('./pattern3d.js?v=21');
+    const { Pattern3D } = await import('./pattern3d.js?v=22');
     this.p3d = new Pattern3D($('.pat-3d', this.root), this);
     this.p3d.setModel(this.model);
     this.p3d.setMode(this.view);

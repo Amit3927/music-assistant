@@ -16,6 +16,7 @@ import { Tuner } from './tuner.js';
 import { ChordView } from './chords.js';
 import { PatternView } from './pattern.js';
 import { Fretboard, TUNINGS } from './fretboard.js';
+import { Practice } from './practice.js';
 
 const $ = id => document.getElementById(id);
 const api = async (path, body) => {
@@ -309,6 +310,10 @@ async function init() {
   $('tuner-toggle').onclick = () => $('tuner').classList.toggle('hidden');
   $('tuner-close').onclick = () => $('tuner').classList.add('hidden');
   initFeedback();
+
+  // ---- practice: a clickable neck and keyboard with questions ----
+  const practice = new Practice($('practice'));
+  $('practice-toggle').onclick = () => practice.open(!practice.isOpen());
 
   if (!listening) status('Press Start listening, then play. The space bar marks sam; F D S or J K L tap low, ring and click.');
 }

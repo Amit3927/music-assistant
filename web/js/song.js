@@ -54,7 +54,7 @@ export class SongPanel {
     $('.set-a', this.root).addEventListener('click', () => { this.loopA = this.position(); this.showLoop(); });
     $('.set-b', this.root).addEventListener('click', () => { this.loopB = this.position(); this.showLoop(); });
     $('.clear-ab', this.root).addEventListener('click', () => { this.loopA = this.loopB = null; this.showLoop(); });
-    $('.fix-stems', this.root).addEventListener('click', () => import('./isolate.js?v=21').then(m => m.openWorkbench(this)));
+    $('.fix-stems', this.root).addEventListener('click', () => import('./isolate.js?v=22').then(m => m.openWorkbench(this)));
     $('.follow', this.root).addEventListener('change', e => { this.follow = e.target.value; this.lastIdx = -1; this.showSa(); });
   }
 
