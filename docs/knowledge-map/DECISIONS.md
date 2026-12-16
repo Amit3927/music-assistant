@@ -36,3 +36,4 @@ One line per decision. Never edit an old line; add a new one that says
 | D29 | 2026-12-16 | Ragas show every layer that defines them; all layers editable in a raga lab. | §11 |
 | D30 | 2026-12-16 | R03: all sections scored 10; spec locked. Next phase: clickable mockups. | §9 |
 | D31 | 2026-12-16 | Defaults (unanswered, easy to flip): raga lab plays on press only; starts with all known ragas. | §11.3 |
+| D32 | 2026-12-16 | Mockup: dragging a node nudges it; links are drawn from a + handle on the selected node, or K with two selected. | §3.3 |
