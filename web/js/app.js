@@ -16,6 +16,7 @@ import { Tuner } from './tuner.js';
 import { ChordView } from './chords.js';
 import { PatternView } from './pattern.js';
 import { Fretboard, TUNINGS } from './fretboard.js';
+import { Practice } from './practice.js';
 import { initKnowledge } from './map/index.js';
 
 const $ = id => document.getElementById(id);
@@ -311,6 +312,9 @@ async function init() {
   $('tuner-close').onclick = () => $('tuner').classList.add('hidden');
   initFeedback();
 
+  // ---- practice: a clickable neck and keyboard with questions ----
+  const practice = new Practice($('practice'));
+  $('practice-toggle').onclick = () => practice.open(!practice.isOpen());
   // ---- knowledge map: its own screen, and ◆ Map on every screen ----
   const km = initKnowledge({ songPanel });
   $('map-toggle').onclick = () => (km.map.isOpen() ? km.map.close() : km.map.open().catch(e => status('The map could not open: ' + e.message)));

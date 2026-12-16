@@ -283,3 +283,22 @@ input[type=range].wb-scroll { width: 100%; }
 .pat-d-colors { display: flex; gap: 6px; }
 .pat-swatch { width: 22px; height: 22px; border-radius: 50%; border: 2px solid transparent; cursor: pointer; }
 .pat-swatch.on { border-color: #fff; }
+
+/* practice: a clickable neck and keyboard */
+.practice-screen { position: fixed; inset: 8px; z-index: 30; box-shadow: 0 10px 60px #000e; }
+.practice-screen .panel-head { flex-wrap: wrap; white-space: normal; gap: 8px 12px; }
+.pr-opts { display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; padding: 6px 10px; font-size: 12px; border-bottom: 1px solid var(--line); }
+.pr-where { margin-left: auto; }
+.pr-ask { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 10px 12px 4px; min-height: 40px; }
+.pr-q { font-size: 18px; }
+.pr-q b { color: #fff; font-size: 22px; }
+.pr-btns { display: flex; gap: 6px; }
+.pr-tally { margin-left: auto; font-size: 12px; }
+.pr-ok { color: var(--teal); } .pr-bad { color: #ff8a98; }
+.pr-q .pr-ok, .pr-q .pr-bad { font-size: 15px; margin-left: 8px; }
+.pr-answers { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 12px 6px; }
+.pr-answers .btn { min-width: 54px; font-size: 15px; padding: 6px 10px; }
+.pr-answers .btn.pr-wrong { border-color: var(--red); color: #ff8a98; opacity: .6; }
+.practice-screen canvas.pr-guitar { flex: 1.4; min-height: 200px; cursor: pointer; }
+.practice-screen canvas.pr-keys { flex: 1; min-height: 140px; max-height: 260px; cursor: pointer; }
+.pr-hist { display: flex; gap: 8px; padding: 4px 12px 8px; font-size: 12px; min-height: 22px; border-top: 1px solid var(--line); flex-wrap: wrap; }
