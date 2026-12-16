@@ -15,3 +15,17 @@ One line per decision. Never edit an old line; add a new one that says
 | D8 | 2026-12-16 | No prompts: capture happens only when Amit presses ◆ Map. | §6 |
 | D9 | 2026-12-16 | Iterate by section number with scores out of 10; a section locks at 9+. | §9 |
 | D10 | 2026-12-16 | Every link has a named kind; auto links stay "suggested" until accepted. | §3 |
+| D11 | 2026-12-16 | Links hidden by default; shown on hover/select/key. Same rule for all detail. (R01 §3) | §3.2 |
+| D12 | 2026-12-16 | Add a link with one drag plus a flick to its kind; suggested links show only on select. | §3.3 |
+| D13 | 2026-12-16 | A link's feeling is read from its shape, motion and colour; no text or legend. | §3.4 |
+| D14 | 2026-12-16 | Nodes are solid bodies: no overlap, sprung to their true place, settle then stop. Refines D6. | §3.5 |
+| D15 | 2026-12-16 | Dimensions are edited on the map (rail of chips, drag to axes, live formulas). | §4.4 |
+| D16 | 2026-12-16 | Default lens: X time, Y pitch centre, Z strongest rasa. | §4.3 |
+| D17 | 2026-12-16 | One shastra: Natyashastra, glossed with present-day Hindustani and Western terms. | §5.0 |
+| D18 | 2026-12-16 | Capture length by slider or start/stop; trim and noise removal on the card. | §6 |
+| D19 | 2026-12-16 | Map adds no analysis of its own; it reuses the existing engines. | §6 |
+| D20 | 2026-12-16 | Hum capture splits voice into tones (swaras) and beats (strikes). | §6 |
+| D21 | 2026-12-16 | Sittings are parent nodes; their moments are children. | §2 |
+| D22 | 2026-12-16 | Laptop only. | §8 |
+| D23 | 2026-12-16 | Ragas open into a "raga body" with physical meaning (place, weight, gravity, paths). | §11 |
+| D24 | 2026-12-16 | Design rules §12 apply to every section. | §12 |

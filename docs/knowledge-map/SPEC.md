@@ -1,12 +1,13 @@
 # Knowledge map: design spec
 
-Status: **draft, round 1**. Design only. No app code until Amit approves.
+Status: **draft, round 2** (round 1 scored: §1 §2 §5 §6 §7 §8 §9 = 10, §4 = 9, §3 = 7). Design only. No app code until Amit approves.
 Every round edits this file. Decisions go in [DECISIONS.md](DECISIONS.md).
 Section numbers (§1, §2 …) stay fixed so feedback can point at them.
+🔒 = locked (scored 9+); changed only if you reopen it.
 
 ---
 
-## §1 What it is, in one paragraph
+## §1 What it is, in one paragraph 🔒
 
 One map that holds everything you play, hear, think and feel. A strum you
 liked, a phrase from a Tool song, a thought about Bhairav, the feeling of a
@@ -21,7 +22,7 @@ played.
 
 ---
 
-## §2 The pieces (nodes)
+## §2 The pieces (nodes) 🔒
 
 Every point on the map is a **node**. Each node has one *kind*:
 
@@ -35,7 +36,7 @@ Every point on the map is a **node**. Each node has one *kind*:
 | **Concept** | An idea in words: "tension that doesn't resolve", "Adam Jones' riff turns". | Typed by you anywhere |
 | **Feeling** | A rasa, a bhava, or your own word (see §5). | Picked or typed |
 | **Note** | Free writing. Can be long. | Typed by you anywhere |
-| **Sitting** | One practice sitting, holding the moments made during it. Only if you save it. | Made when you save a sitting |
+| **Sitting** | One practice sitting. Its moments are its children: closed, it's one node; open it and they spread around it. Only if you save it. | Made when you save a sitting |
 
 Every node also carries:
 - **when** you made it, and from **which screen**
@@ -50,9 +51,10 @@ only through a decision in DECISIONS.md.
 
 ## §3 The lines (links)
 
-A **link** joins two nodes and always says what kind of relation it is.
-Links have a direction where it matters, and a strength from 1 to 5 that you
-set (default 3).
+### §3.1 Kinds
+
+A **link** joins two nodes and always says what kind of relation it is, with
+a strength from 1 to 5 (default 3).
 
 | Link | Reads as | Direction |
 |---|---|---|
@@ -65,14 +67,76 @@ set (default 3).
 | **answers** | A resolves or replies to B | A → B |
 | **question** | A raises something about B you want to explore | A → B |
 
-Some links are made for you, always marked as **suggested** (dotted) until you
-accept them: a moment is linked to the raga and taal that were set, a song
-part to its song, a phrase to the swaras in it. You can delete any of them.
-The app never makes a link silently.
+A link can also carry a **feeling** (a rasa, or your word), which changes how
+it looks (§3.4).
 
+### §3.2 Quiet by default, everything on demand
+
+The map shows **nodes only** until you ask for more. This rule applies to
+every layer of detail (links, labels, values, suggestions), not just links:
+
+| You do | You see |
+|---|---|
+| nothing | nodes only, no lines, no labels |
+| hover a node | its title, and its links fade in for as long as you hover |
+| click a node | it's selected: its links and its direct neighbours stay lit, everything else dims to 30 % |
+| shift-click more nodes | the links *between* the selected nodes, so you see how a group comes together |
+| press **L** | all links on, briefly; press again to hide |
+| widen the "reach" dial (1, 2, 3 steps) | neighbours of neighbours light up, to see the bigger picture |
+
+So the screen is never a hairball, but the whole web is one key away.
+
+### §3.3 Adding a link takes one gesture
+
+- **Drag** from one node to another. On release, a small ring of the 8 link
+  kinds appears around the cursor; flick toward one. Done.
+- Or select two nodes and press **K**, then pick.
+- Suggested links (the raga and taal that were set, the song a part came
+  from) are **not drawn** at all until you select the node; then they show
+  as faint dotted lines with a ✓ to accept. Ignore them and they never
+  appear again.
+
+### §3.4 Links show feeling without words
+
+No text or legend needed to read a link. Its feeling is in how it looks and
+moves, chosen so the body reads it the way the ear reads a raga:
+
+| Rasa | Line | Motion along it |
+|---|---|---|
+| shringara | soft warm curve | slow glow travelling both ways |
+| hasya | light, slightly springy | small bounces |
+| karuna | sags under its own weight | slow drip downward |
+| raudra | jagged, thick | fast hard pulses |
+| vira | taut, straight, bright | steady forward pulse |
+| bhayanaka | thin, trembling | flicker |
+| bibhatsa | knotted, broken in places | stalls and restarts |
+| adbhuta | spirals around the straight path | sparkles |
+| shanta | perfectly still, thin | none |
+
+Each rasa also keeps one fixed colour across the whole app, the same as its
+nodes, so you learn it once. Thickness = strength. The direction of travel
+along the line = the link's direction. A link with no feeling is a plain
+thin grey line.
+
+### §3.5 Physics: nodes have bodies
+
+Nodes are solid. They never overlap and never sit on top of a line:
+
+- Each node has a **size** (from the size channel) and a small personal
+  space around it. If two nodes would collide, they push apart just enough
+  to touch, no more.
+- Each node is held to its **true place** (from the lens axes, §4.3) by a
+  spring. It can be nudged off that place by collisions only a little, and a
+  faint stem shows where its true place is, so you never misread a value.
+- Links are springs too, but **weak**: they bend toward each other, never
+  pull a node away from its true place.
+- Everything settles in about a second and then **stops**. No floating, no
+  idle drift. The same lens with the same nodes always settles the same way.
+- When you drag a node it moves like it has weight; let go and it slides
+  back to its true place (or stays, if you pin it with **P**).
 ---
 
-## §4 Dimensions: the 3D space, and more
+## §4 Dimensions: the 3D space, and more 🔒
 
 ### §4.1 What a dimension is
 
@@ -91,6 +155,7 @@ Built-in, measured from the sound when there is sound:
 | brightness | dark to bright | spectrum |
 | loudness | soft to loud | level |
 | intensity | 1 to 10 | **you** set it |
+| time of day (prahar) | the 8 prahars of a day | the raga's traditional time, or when you played |
 
 Built-in, from feelings (§5): one dimension per rasa, 0 to 1, so a node can
 be 0.7 karuna and 0.3 shanta at once.
@@ -126,6 +191,7 @@ A choice of axes + channels + filter is a **lens**. You can save lenses by
 name ("Raga by feeling", "Rhythm over months") and switch between them.
 
 Positions are **stable**: the same lens always puts a node in the same place.
+Default lens: X = time, Y = pitch centre, Z = your strongest rasa.
 No floating, self-arranging layout that drifts (you said fuzzy, drifting
 views don't work for you). The one exception is an optional **cluster** lens
 that groups nodes by their links; it is computed once, frozen, and only moves
@@ -134,17 +200,42 @@ when you press re-arrange.
 Nodes with no value on an axis sit on a labelled "no value" plane at the edge
 instead of disappearing.
 
+### §4.4 Edit everything on the map itself
+
+You experiment on the board, not in a settings page:
+
+- A **dimension rail** down the side of the map lists every dimension as a
+  chip. Drag a chip onto X, Y, Z, colour, size or slice to change the view;
+  the nodes glide to their new places (physics, §3.5).
+- Click a chip to edit it in place: its name, range, or formula. Type a new
+  formula and see the map move as you type.
+- **+ dimension** sits at the end of the rail.
+- Select some nodes and the rail sorts itself: the dimensions on which those
+  nodes **differ most** come to the top. That's the "what matters here" view:
+  it tells you which axes would pull your selection apart.
+- Any value on a node (intensity, a hand-set slider) can be dragged right on
+  the node's card; the node moves as you drag.
+- Undo (**Ctrl+Z**) for every change.
+
 ---
 
-## §5 Feelings: the nine rasas and your own words
+## §5 Feelings: the nine rasas and your own words 🔒
+
+### §5.0 One source
+
+All shastra references come from **one text: Bharata's Natyashastra**, the
+root that later texts build on. Every term is shown with its present-day
+meaning in Hindustani usage and its nearest Western music term, so you
+never need a second book. Example:
+`nyasa (Natyashastra) · nyas swara, the resting note (Hindustani) · a point
+of rest, like a cadence note (Western)`.
 
 ### §5.1 Two layers
 
 - **Fixed palette**: the nine rasas, each with its colour:
   shringara (love), hasya (mirth), karuna (sorrow), raudra (fury),
   vira (courage), bhayanaka (fear), bibhatsa (disgust), adbhuta (wonder),
-  shanta (stillness). The Natyashastra lists the first eight; shanta was
-  added later (Abhinavagupta), and we treat it as the ninth.
+  shanta (stillness).
 - **Deeper palette**, for when you want precision: each rasa's lasting
   feeling (sthayi bhava: rati, hasa, shoka, krodha, utsaha, bhaya, jugupsa,
   vismaya, shama), the 33 passing feelings (vyabhichari bhavas: nirveda,
@@ -185,16 +276,17 @@ suggested first next time. No internet needed.
 - **Mismatch hint**: if you tag a moment karuna but its measured values sit
   where your other karuna moments rarely are (very bright, loud, fast), a
   quiet note says so and shows the nearest feelings. You decide.
-- **Traditional pairings**: old texts pair swaras with rasas (for example,
-  Ga and Ni with karuna; Ma and Pa with hasya and shringara; Sa and Re with
-  vira, raudra and adbhuta). These show as a reference beside your tag, never
-  as a rule. (Sources to be checked and cited before build; see §10.)
+- **Traditional pairings**: the Natyashastra pairs swaras with rasas (Ga and
+  Ni with karuna; Ma and Pa with hasya and shringara; Sa and Re with vira,
+  raudra and adbhuta; Dha with bibhatsa and bhayanaka). These show as a
+  reference beside your tag, never as a rule. Chapter and verse are cited in
+  the glossary before build.
 - **Your drift over time**: a lens that shows how your use of a word has
   moved over months.
 
 ---
 
-## §6 Capture from every screen
+## §6 Capture from every screen 🔒
 
 One action everywhere: **◆ Map** (button, and the **M** key). It grabs the
 moment with its context and opens a small card:
@@ -211,6 +303,28 @@ moment with its context and opens a small card:
 
 Everything except **save** is optional. Esc cancels. Nothing pops up unless
 you press it (you asked for no prompts).
+
+**Length and clean-up, right on the card** (from R01 answer 2):
+- A strip at the top of the card shows the captured sound as a small
+  spectrogram. A **length slider** sets how far back to reach (default 8 s,
+  up to the 20 min the spectrogram keeps).
+- Or press ◆ Map once to **start** and again (or the big stop button) to
+  **stop**: the clip is exactly what you played between.
+- Drag the two edges of the strip to trim. Draw a box over a noise (a fan, a
+  chair creak) and press **take out**; it uses the same tool as the stem
+  workbench, so the rest of the sound is untouched.
+
+**One engine, no extra code** (from §6 feedback): a captured node's values
+come from the analysis that the screen has *already* done (pitch, swaras,
+raga closeness, cycle, layers). Placing it on the map uses only the
+dimension engine of §4. The map adds no analysis of its own.
+
+**Humming and saying bols** (from R01 answer 7): a **hum** capture listens to
+your voice and splits it into **tones** (held pitches become swaras, using
+the same pitch tracker as Live) and **beats** (short sounds like "dha", "ta",
+a click of the tongue become strikes on the rhythm sculpture's three voices).
+The result is a Moment with a swara line and a Pattern, linked together. No
+instrument needed.
 
 What each screen puts on the card automatically:
 
@@ -231,7 +345,7 @@ sound).
 
 ---
 
-## §7 Living with the map
+## §7 Living with the map 🔒
 
 - **Open a node**: plays its audio or song part, shows its swaras, rhythm,
   feelings, note and all its links. Jump back to the source screen at the
@@ -245,7 +359,7 @@ sound).
 
 ---
 
-## §8 Storage: on your laptop, readable forever
+## §8 Storage: on your laptop, readable forever 🔒
 
 - One file `data\map\map.db` (SQLite, built into Python, no install).
   Tables: nodes, links, dimensions, values, lenses, glossary.
@@ -259,7 +373,7 @@ sound).
 
 ---
 
-## §9 How we iterate (token-light loop)
+## §9 How we iterate (token-light loop) 🔒
 
 The goal is "perfect 10" with as little re-reading as possible.
 
@@ -298,22 +412,75 @@ The goal is "perfect 10" with as little re-reading as possible.
 
 ---
 
-## §10 Open questions for you
+## §10 Open questions for you (round 2)
 
-1. **Sitting nodes**: should a saved sitting group its moments on the map
-   (one node with children), or should moments just carry a date?
-2. **Clip length**: when you press ◆ Map in Live, how many seconds back
-   should it grab? (Proposal: 8 s, changeable.)
-3. **Default lens**: when the map opens, which 3 axes? (Proposal: X = time,
-   Y = pitch centre, Z = your strongest rasa.)
-4. **Feelings on links**: should a link itself be able to carry a feeling
-   ("this resolves into that *with relief*")?
-5. **Shastra references**: is the Natyashastra + Sangita Ratnakara enough,
-   or do you want other texts (Abhinavabharati, Brihaddeshi, a specific
-   gharana's view of raga-rasa)?
-6. **Ragas and time of day**: show the traditional prahar of each raga as a
-   built-in dimension?
-7. **Drums in your head**: should a Pattern node also hold the bols you say,
-   so you can capture rhythm with no sound from the kit at all?
-8. **Phone**: ever want to add notes from your phone, or laptop only? (Laptop
-   only keeps it simplest and fully private.)
+Round 1 answers are folded in: sittings group their moments (§2), clip
+slider, stop and trim (§6), default lens (§4.3), feelings on links (§3.4),
+one shastra (§5.0), raga detail (§11), humming (§6), laptop only (§8).
+
+1. **Shanta**: the core Natyashastra text lists **eight** rasas; shanta
+   appears only in some later versions of it. Keep shanta as the ninth
+   (marked as such), or stay strictly with eight?
+2. **Ragas and the one source**: ragas as we know them came after the
+   Natyashastra (it describes the older *jatis*). So raga facts (thaat,
+   vadi, pakad, prahar) would come from present-day Hindustani practice, the
+   Bhatkhande system the app already uses. Is that the "present-day
+   understanding" you meant?
+3. **Link motion**: should lit links move all the time, or move only while
+   you hover or select them, and otherwise hold their shape still?
+   (Proposal: move only when touched, so a resting map is calm.)
+4. **Hummed beats**: should they go into the Pattern screen's 12 kit lanes
+   (so "dha" can become a bass drum, "ta" a snare), or stay as the three
+   voices low / ring / click?
+
+---
+
+## §11 Ragas in full detail
+
+A Raga node can be **opened** into its own small world, a *raga body*,
+built so that every visual means something physical:
+
+- **Place**: each swara sits on a ring at its true distance from Sa (the
+  same circle as the swara wheel, so you already know it). Height is the
+  saptak: mandra below, madhya in the middle, taar above.
+- **Weight**: a swara's size and mass = how important it is. Vadi heaviest,
+  samvadi next; swaras left out of the raga are empty holes you can see but
+  not land on.
+- **Gravity**: resting swaras (nyas) are wells. Phrases bend toward them,
+  the way a path curves near a heavy body.
+- **Paths**: the aroha climbs as a rising spiral, the avaroha comes down as a
+  falling one. Crooked (vakra) movement shows as a path that turns back on
+  itself. The pakad is the brightest path.
+- **Ornaments as motion**: andolan (slow swing, like komal Re in Bhairav)
+  makes that swara visibly sway; meend is a smooth glide between bodies; a
+  kan is a small moon that touches a swara and leaves.
+- **Pure vs fretted**: each swara sits at its pure place, with a faint ghost
+  at the guitar's fret, so the gap is visible.
+- **Family and time**: in the raga lens, ragas of one thaat sit close; ragas
+  sharing many swaras attract. Time of day (prahar) is a dimension you can
+  put on an axis or a slice.
+- **You inside it**: your moments in that raga play as trails through the
+  raga body, so you see where you follow its paths and where you go your own
+  way. No judgement, just where you went.
+
+---
+
+## §12 Design rules (apply to every section)
+
+From your round 1 notes: every action, graphic and detail follows logic,
+physics and practicality, with finesse.
+
+1. **Quiet by default, detail on demand.** Show the least that tells the
+   truth; reveal more by hover, select, or a key (§3.2).
+2. **No legends needed.** Meaning lives in place, shape, weight and motion,
+   not in labels you have to decode.
+3. **Physics.** Things have bodies: they don't overlap, they have weight,
+   they settle and then stop.
+4. **Stable.** Same input, same picture. Nothing drifts on its own.
+5. **Consistent.** A rasa's colour and motion, a swara's place on the
+   circle, are the same on every screen.
+6. **One engine.** The map reuses the analysis the app already does. No
+   second copy of any logic.
+7. **Earn its place.** If an element doesn't help you hear or see something,
+   it goes.
+8. **Everything is editable and undoable** right where you see it.
