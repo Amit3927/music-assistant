@@ -1,6 +1,7 @@
 // Raga map: your pitch as a trail across the swara lanes, with the raga's
 // boundaries. Green lanes are inside the raga, red lanes are outside.
 import { subscribe, animate } from './bus.js';
+import { Follower } from './spring.js';
 import { cents, state, onSettings, centsFromSa, nearest, label, swaraCents, SWARA_LONG } from './music.js';
 
 const SPAN_MS = 20000;
@@ -60,7 +61,7 @@ export class RagaTrail {
     el.swara.className = 'now-swara ' + (n.inRaga ? 'in' : 'out');
     el.detail.textContent = `${state.names === 'swara' ? SWARA_LONG[n.idx] : SWARA_LONG[n.idx] + ' (' + label(n.idx, n.octave) + ')'} · ${f.f0.toFixed(1)} Hz · ${cents(n.bend)} from ${state.reference}`;
     const x = Math.max(-50, Math.min(50, n.bend));
-    el.needle.style.left = `${50 + x}%`;
+    (this.needleF ||= new Follower(v => (el.needle.style.left = `${50 + v}%`), { k: 300, c: 26, eps: 0.05 })).set(x);
     el.needle.style.opacity = 1;
     el.needle.style.background = Math.abs(n.bend) <= state.tolerance ? '#47d1c3' : '#ffb347';
   }

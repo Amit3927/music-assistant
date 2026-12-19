@@ -1,3 +1,4 @@
+import { Follower } from './spring.js';
 // Guitar tuner: uses the engine's pitch of your playing. Pick a string or let
 // it find the nearest one; the needle shows cents sharp or flat.
 import { subscribe } from './bus.js';
@@ -102,7 +103,7 @@ export class Tuner {
     r.querySelector('.tn-note').className = 'tn-note' + (ok ? ' ok' : '');
     const x = Math.max(-50, Math.min(50, c));
     const needle = r.querySelector('.tn-needle');
-    needle.style.left = `calc(${50 + x}% - 1px)`;
+    (this.needleF ||= new Follower(v => { const n = r.querySelector('.tn-needle'); if (n) n.style.left = `calc(${50 + v}% - 1px)`; }, { k: 300, c: 26, eps: 0.05 })).set(x);
     needle.className = 'tn-needle' + (ok ? ' ok' : '');
     const word = ok ? 'in tune' : c < 0 ? 'tighten (flat)' : 'loosen (sharp)';
     r.querySelector('.tn-read').textContent = `string ${6 - i} · ${hz.toFixed(1)} Hz, target ${target.toFixed(1)} · ${c > 0 ? '+' : ''}${c.toFixed(0)}¢ · ${word}`;

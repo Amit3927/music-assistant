@@ -2,7 +2,10 @@
 // Keeps the last 20 minutes, so a take can be studied after playing:
 // wheel = zoom in time, drag = move back and forth, double-click = live.
 import { subscribe, meta, animate } from './bus.js';
-import { cents, state, onSettings, saHz, nearest, label, swaraCents } from './music.js';
+import { cents, state, onSettings, saHz, nearest, label, swaraCents, WESTERN } from './music.js';
+
+// a frequency's Western name, e.g. A3
+const westOf = f => { const m = Math.round(69 + 12 * Math.log2(f / 440)); return WESTERN[(m % 12 + 12) % 12] + (Math.floor(m / 12) - 1); };
 
 const FMIN = 40, FMAX = 12000;
 const LIVE_COLS = 900;          // frames shown when following live (~20 s)
@@ -67,7 +70,7 @@ export class Spectrogram {
     this.initMouse();
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
-    animate(() => this.draw());
+    animate(() => this.draw(), canvas);
   }
 
   get frozen() { return !this.follow; }
@@ -272,24 +275,34 @@ export class Spectrogram {
 
   drawGrid(y0, lh, W) {
     const { ctx } = this;
-    const sa = saHz();
-    ctx.font = `${10 * devicePixelRatio}px system-ui`;
+    const sa = saHz(), d = devicePixelRatio;
+    const labels = [];
     for (let oct = -4; oct <= 6; oct++) {
       for (let i = 0; i < 12; i++) {
         const f = sa * Math.pow(2, oct + swaraCents(i) / 1200);
         if (f < this.range[0] || f > this.range[1]) continue;
         const y = y0 + lh * (1 - this.yFrac(f));
         const inside = state.allowed.has(i);
-        if (i === 0) { ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5 * devicePixelRatio; }
-        else if (inside) { ctx.strokeStyle = 'rgba(71,209,195,0.16)'; ctx.lineWidth = 1 * devicePixelRatio; }
-        else { ctx.strokeStyle = 'rgba(255,70,90,0.07)'; ctx.lineWidth = 1 * devicePixelRatio; }
+        if (i === 0) { ctx.strokeStyle = 'rgba(255,255,255,0.3)'; ctx.lineWidth = 1.5 * d; }
+        else if (inside) { ctx.strokeStyle = 'rgba(71,209,195,0.16)'; ctx.lineWidth = 1 * d; }
+        else { ctx.strokeStyle = 'rgba(255,70,90,0.07)'; ctx.lineWidth = 1 * d; }
         ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke();
-        if (inside && lh > 120 * devicePixelRatio && (i === 0 || this.range[1] / this.range[0] < 40)) {
-          ctx.fillStyle = i === 0 ? 'rgba(255,255,255,0.7)' : 'rgba(71,209,195,0.6)';
-          ctx.fillText(label(i, oct), W - 34 * devicePixelRatio, y - 2);
-        }
+        if (inside && lh > 90 * d) labels.push({ i, oct, f, y });
       }
     }
+    // the note axis on the left: swara, Western name and Hz; Sa first, then the others where there's room
+    ctx.font = `${11 * d}px system-ui`; ctx.textBaseline = 'middle';
+    const placed = [];
+    for (const pass of [0, 1]) for (const L of labels) {
+      if ((pass === 0) !== (L.i === 0) || placed.some(y => Math.abs(y - L.y) < 14 * d) || L.y < y0 + 7 * d || L.y > y0 + lh - 7 * d) continue;
+      placed.push(L.y);
+      const name = label(L.i, L.oct), west = state.names === 'western' ? '' : westOf(L.f) + ' · ';
+      const text = `${name}  ${west}${Math.round(L.f)} Hz`, tw = ctx.measureText(text).width;
+      ctx.fillStyle = 'rgba(8,8,14,0.72)'; ctx.fillRect(2 * d, L.y - 8 * d, tw + 10 * d, 16 * d);
+      ctx.fillStyle = L.i === 0 ? '#47d1c3' : 'rgba(220,220,234,0.85)';
+      ctx.fillText(text, 7 * d, L.y);
+    }
+    ctx.textBaseline = 'alphabetic';
   }
 
   drawHarmonics(f0, y0, lh, W) {
@@ -323,7 +336,7 @@ export class Spectrogram {
       const f0 = h.f0[i];
       if (f0 > 0) { const p = nearest(1200 * Math.log2(f0 / saHz())); played = ` · playing ${label(p.idx, p.octave)} ${cents(p.bend)}`; }
     }
-    if (this.readout) this.readout.textContent = `${f.toFixed(1)} Hz ${label(n.idx, n.octave)} ${cents(n.bend)}${when}${played}`;
+    if (this.readout) this.readout.textContent = `${label(n.idx, n.octave)} · ${westOf(f)} · ${f.toFixed(1)} Hz · ${cents(n.bend)}${when}${played}`;
   }
 
   setRange(lo, hi) { this.range = [lo, hi]; this.dirty = true; }

@@ -19,6 +19,7 @@ import { Fretboard, TUNINGS } from './fretboard.js';
 import { Practice } from './practice.js';
 import { bindModePicker } from './chordflow.js';
 import { initKnowledge } from './map/index.js';
+import { initDashboard } from './dashboard.js';
 
 const $ = id => document.getElementById(id);
 const api = async (path, body) => {
@@ -46,6 +47,7 @@ onError(msg => {
 async function init() {
   const st = await api('/api/status');
   document.querySelector('.brand').title = st.version;
+  $('sheet-ver').textContent = st.version;
   document.querySelector('.brand').insertAdjacentHTML('beforeend', ` <span class="muted small">${st.version}</span>`);
   await loadBands(48000);
 
@@ -299,15 +301,6 @@ async function init() {
   // ---- pattern analyser ----
   new PatternView($('pattern'), songPanel);
 
-  // ---- every panel can grow to fill the window ----
-  for (const p of document.querySelectorAll('main .panel')) {
-    const b = document.createElement('button');
-    b.className = 'btn small expand'; b.textContent = '⤢'; b.title = 'make this panel fill the window (Esc to go back)';
-    b.onclick = () => { const on = !p.classList.contains('max'); document.querySelectorAll('.panel.max').forEach(x => x.classList.remove('max')); p.classList.toggle('max', on); document.body.classList.toggle('has-max', on); b.textContent = on ? '✕' : '⤢'; };
-    p.querySelector('.panel-head').appendChild(b);
-  }
-  window.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.panel.max').forEach(x => { x.classList.remove('max'); x.querySelector('.expand').textContent = '⤢'; }); document.body.classList.remove('has-max'); } });
-
   // ---- tuner and feedback ----
   new Tuner($('tuner-panel'));
   $('tuner-toggle').onclick = () => $('tuner').classList.toggle('hidden');
@@ -319,12 +312,13 @@ async function init() {
   bindModePicker($('mode-pick'), practice.flow, $('raga'));
   // choosing a mode shows it: open Practice on chord flow
   $('mode-pick').addEventListener('change', () => { if (!practice.isOpen()) practice.open(true); if (practice.mode !== 'chords') practice.setMode('chords'); });
-  $('practice-toggle').onclick = () => practice.open(!practice.isOpen());
   // ---- knowledge map: its own screen, and ◆ Map on every screen ----
   const km = initKnowledge({ songPanel });
-  $('map-toggle').onclick = () => (km.map.isOpen() ? km.map.close() : km.map.open().catch(e => status('The map could not open: ' + e.message)));
   $('map-capture').onclick = () => km.capture.open();
   practice.flow.setKnowledge(km);
+
+  // ---- build 27: screens you add and remove, layouts, settings sheet, Ctrl+K, help line ----
+  initDashboard({ practice, km, api });
 
   if (!listening) status('Press Start listening, then play. The space bar marks sam; F D S or J K L tap low, ring and click.');
 }

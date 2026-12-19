@@ -4,46 +4,70 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Music Assistant</title>
-<link rel="stylesheet" href="/style.css?v=25">
-<link rel="stylesheet" href="/map.css?v=25">
+<link rel="stylesheet" href="/style.css?v=27">
+<link rel="stylesheet" href="/map.css?v=27">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22none%22 stroke=%22%2347d1c3%22 stroke-width=%222%22/%3E%3C/svg%3E">
 </head>
 <body>
 <header>
   <div class="brand">Music Assistant</div>
-  <div class="group">
-    <button id="listen" class="btn primary big" title="start or stop listening (Enter key)">▶ Start listening</button>
-    <select id="device" title="microphone"></select>
-    <div id="meter" class="meter" title="input level"><div id="meter-fill"></div></div>
-    <label title="sounds quieter than this are ignored">gate <input id="gate" type="range" min="-90" max="-20" value="-58"></label>
-    <button id="calibrate" class="btn small" title="stay silent for 2 seconds">quiet room</button>
-  </div>
-  <div class="group">
+  <button id="listen" class="go" title="Start or stop listening (Enter key)">▶ Start listening</button>
+  <div id="meter" class="meter" title="Input level"><div id="meter-fill"></div></div>
+  <div class="chip" title="Your Sa, its octave, and the raga">
     <label>Sa <select id="sa"></select></label>
-    <select id="octave" title="octave of Sa"><option value="2">low</option><option value="3" selected>mid</option><option value="4">high</option></select>
-    <button id="findsa" class="btn small" title="guess Sa from the last 30 s of your playing">find Sa</button>
+    <select id="octave" title="Octave of Sa"><option value="2">low</option><option value="3" selected>mid</option><option value="4">high</option></select>
     <label>raga <select id="raga"></select></label>
     <label title="the parent scale chord flow builds its chords from: a thaat, which is a Western mode with Sa as its start">mode <select id="mode-pick"></select></label>
   </div>
-  <div class="group">
-    <div class="seg" id="names"><button data-v="swara" class="on">Sa Re Ga</button><button data-v="western">C D E</button></div>
-    <div class="seg" id="reference" title="what a swara's true place is"><button data-v="pure" class="on">pure</button><button data-v="equal">fretted</button></div>
-    <label title="how close counts as on the swara">± <input id="tol" type="range" min="5" max="50" value="25"><span id="tolv">25¢</span></label>
-  </div>
-  <div class="group right">
-    <button id="fb-toggle" class="btn small" title="click any part of the app and write the change you want">feedback</button>
-    <button id="freeze" class="btn small" title="freeze all views to look closely">freeze</button>
-    <button id="record" class="btn rec" title="save this session to your laptop"><span class="dot"></span><span id="rectime"></span></button>
-    <button id="practice-toggle" class="btn" title="a clickable neck and keyboard to test what you know, without playing">Practice</button>
-    <button id="map-capture" class="btn map-capture-btn" title="keep this moment on your knowledge map (M)">◆ Map</button>
-    <button id="map-toggle" class="btn" title="open your knowledge map">Knowledge map</button>
-    <button id="tuner-toggle" class="btn">Tuner</button>
-    <button id="songs-toggle" class="btn">Songs</button>
-  </div>
+  <button id="record" class="btn rec" title="Recording. Click to stop and save."><span class="dot"></span><span id="rectime"></span></button>
+  <nav class="tabs" id="tabs">
+    <button data-s="dash" class="on" title="Your screens">Dashboard</button>
+    <button data-s="practice" id="practice-toggle" title="A clickable neck and keyboard to test what you know, without playing">Practice</button>
+    <button data-s="map" id="map-toggle" title="Your knowledge map">Knowledge map</button>
+  </nav>
+  <button id="map-capture" class="cap map-capture-btn" title="Keep this moment on your knowledge map (M key)"><i class="d"></i><span class="t">Map</span></button>
+  <button id="menu" class="ib" aria-label="Settings and tools" title="Mic, notes, tuner, songs, record, feedback. Ctrl+K finds anything."><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
 
+<div class="strip" id="strip">
+  <div id="lays" class="lays"></div>
+  <span class="hint muted">Drag a title to move · drag a corner to resize · Ctrl+K finds anything</span>
+  <button class="add" id="addb" title="Add a screen, or bring back one you hid"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Screens <span id="hcount" class="muted"></span></button>
+</div>
+
+<aside id="sheet" class="sheet hidden" aria-label="Settings and tools">
+  <div class="sheet-head"><b>Settings and tools <span id="sheet-ver" class="muted small"></span></b><button class="pb" id="sheet-close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="grp">Listening</div>
+  <div class="row"><span>Microphone</span><select id="device" title="Microphone"></select></div>
+  <div class="row"><span>Gate</span><input id="gate" type="range" min="-90" max="-20" value="-58" title="Sounds quieter than this are ignored"></div>
+  <div class="row"><span>Quiet room</span><button id="calibrate" class="btn" title="Stay silent for 2 seconds">measure 2 s</button></div>
+  <div class="grp">Notes</div>
+  <div class="row"><span>Names</span><div class="seg" id="names"><button data-v="swara" class="on">Sa Re Ga</button><button data-v="western">C D E</button></div></div>
+  <div class="row"><span>True place</span><div class="seg" id="reference" title="What a swara's true place is"><button data-v="pure" class="on">pure</button><button data-v="equal">fretted</button></div></div>
+  <div class="row"><span>Close enough</span><label title="How close counts as on the swara"><input id="tol" type="range" min="5" max="50" value="25"><span id="tolv">25¢</span></label></div>
+  <div class="row"><span>Sa from your playing</span><button id="findsa" class="btn" title="Guess Sa from the last 30 s of your playing">find Sa</button></div>
+  <div class="grp">Tools</div>
+  <button class="tool" id="songs-toggle"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v10M8 9l4 4 4-4M5 19h14"/></svg>Reference songs</button>
+  <button class="tool" id="tuner-toggle"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v16M7 9l5-5 5 5"/></svg>Tuner</button>
+  <button class="tool" id="record-start"><svg class="i" viewBox="0 0 24 24"><path d="M12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12"/></svg>Record this session</button>
+  <button class="tool" id="freeze" title="Freeze all views to look closely"><svg class="i" viewBox="0 0 24 24"><path d="M6 5h12v14H6zM10 5v14"/></svg>Freeze all views</button>
+  <button class="tool" id="fb-toggle" title="Click any part of the app and write the change you want"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Give feedback</button>
+  <div class="grp">Screens</div>
+  <button class="tool" id="reset-layouts" title="Put Play, Study a song and Everything back as they came"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.3M4 4v5h5"/></svg>Reset the built-in layouts</button>
+</aside>
+<div id="scrim" class="scrim hidden"></div>
+<div id="tray" class="pop tray hidden">
+  <b>Screens</b>
+  <p class="muted">Click one to add it. Faded ones are on your dashboard already: click to go to it. A hidden screen stops drawing.</p>
+  <div class="cards" id="cards"></div>
+</div>
+<div id="pal" class="pop pal hidden">
+  <input id="pal-q" placeholder="Find a screen, layout, setting or tool" autocomplete="off" aria-label="Find">
+  <ul id="pal-res"></ul>
+</div>
+
 <main>
-  <section class="panel spec">
+  <section class="panel spec" data-screen="spec">
     <div class="panel-head">
       <span>Spectrogram</span>
       <select id="spec-mode" title="how to draw the sound">
@@ -65,7 +89,7 @@
     <div class="spec-bar"><input id="spec-scrub" type="range" min="0" max="1000" value="1000" title="move through what you played"><span class="muted small">wheel = zoom in time · drag = move · double-click = live</span><button id="spec-clear" class="btn small">clear history</button></div>
   </section>
 
-  <section class="panel now">
+  <section class="panel now" data-screen="now">
     <div class="panel-head"><span>Now</span></div>
     <div class="now-body">
       <div id="now-swara" class="now-swara">·</div>
@@ -75,13 +99,13 @@
     </div>
   </section>
 
-  <section class="panel trail">
+  <section class="panel trail" data-screen="trail">
     <div class="panel-head"><span>Raga map</span><button id="raga-open" class="btn small primary" title="see every raga's notes, grouped by thaat">choose raga</button><div class="seg" id="trail-kind" title="your neck with the raga on it, or the swara lanes over time"><button data-v="fret">fretboard</button><button data-v="lanes">lanes</button></div><select id="fret-tuning" title="your guitar's tuning"></select><div class="seg" id="trail-range" title="which part of the neck to show; the lanes stay put"><button data-v="low">low</button><button data-v="mid">mid</button><button data-v="high">high</button><button data-v="wide">wide</button></div><span id="trail-raga" class="muted"></span></div>
     <canvas id="fret"></canvas>
     <canvas id="trail"></canvas>
   </section>
 
-  <section class="panel mandala">
+  <section class="panel mandala" data-screen="mandala">
     <div class="panel-head"><span>Swara wheel</span>
       <div class="seg" id="wheel-mode" title="live: shows what sounds now · hold: keeps the last chord until the next one"><button data-v="live" class="on">live</button><button data-v="hold">hold</button></div>
       <label title="name the chord you strum, from a bank of 456 shapes"><input type="checkbox" id="chords-on"> chords</label>
@@ -96,7 +120,7 @@
     </div>
 </section>
 
-  <section class="panel track">
+  <section class="panel track" data-screen="track">
     <div class="panel-head"><span>Your track</span><span class="muted">what you played, by the steps between notes and the moves between chords</span><button id="track-clear" class="btn small">clear</button></div>
     <canvas id="track-ladder" class="track-ladder"></canvas>
     <div class="track-low">
@@ -105,14 +129,14 @@
     </div>
   </section>
 
-  <section class="panel pattern" id="pattern"></section>
+  <section class="panel pattern" id="pattern" data-screen="pattern"></section>
 
-  <section class="panel overtones">
+  <section class="panel overtones" data-screen="overtones">
     <div class="panel-head"><span>Overtones</span></div>
     <canvas id="ot"></canvas>
   </section>
 
-  <section class="panel rhythm">
+  <section class="panel rhythm" data-screen="rhythm">
     <div class="panel-head">
       <span>Song shape</span>
       <div class="seg" id="rkind"><button data-v="tracks" title="one row per instrument, each with its raga lanes">tracks</button><button data-v="3d" title="the same layout in 3D: depth = instrument">3D</button><button data-v="cycle" title="the rhythm cycle tower">cycle</button></div>
@@ -134,7 +158,7 @@
     <div id="shape-legend" class="legend muted"></div>
   </section>
 
-  <section class="panel guide">
+  <section class="panel guide" data-screen="guide">
     <div class="panel-head"><span>Noticed</span><label class="muted"><input type="checkbox" id="guide-on" checked> on</label></div>
     <div id="guide-feed" class="guide-feed"><div class="muted">Play for a minute and observations will show up here. Nothing is graded.</div></div>
   </section>
@@ -175,7 +199,7 @@
 </div>
 
 <div id="banner" class="banner hidden"><span id="banner-text"></span><button id="banner-close" class="btn small">ok</button></div>
-<div id="status" class="status muted"></div>
-<script type="module" src="/js/app.js?v=25"></script>
+<footer class="foot"><span id="help" class="help hidden"></span><div id="status" class="status muted"></div></footer>
+<script type="module" src="/js/app.js?v=27"></script>
 </body>
 </html>

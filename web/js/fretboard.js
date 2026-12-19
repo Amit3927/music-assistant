@@ -28,7 +28,8 @@ export class Fretboard {
     subscribe(f => this.push(f));
     onSettings(() => (this.dirty = true));
     new ResizeObserver(() => (this.dirty = true)).observe(canvas);
-    animate(() => this.draw());
+    new ResizeObserver(() => { this.dirty = true; }).observe(canvas);
+    animate(() => this.draw(), canvas);
   }
 
   setTuning(name) { if (TUNINGS[name]) { this.tuning = name; localStorage.setItem('fret.tuning', name); this.dirty = true; } }

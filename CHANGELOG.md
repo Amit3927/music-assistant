@@ -2,6 +2,14 @@
 
 Update with `.\.venv\Scripts\python.exe -m app.update` (see README, "Updating to a new build"). Your `data\` folder is never touched.
 
+## Build 27 (2026-12-19): a calm dashboard you arrange yourself
+- The top bar keeps only Start listening, the level, Sa and raga, the Dashboard / Practice / Knowledge map tabs, ◆ Map and ☰. Mic, gate, names, tuner, songs, record, freeze and feedback are in the ☰ sheet.
+- Screens: hide any with ✕, bring them back from **+ Screens**, drag a title to move, drag the corner to resize. Hidden screens stop drawing.
+- Layouts: Play, Study a song, Everything, plus your own with "Save as…". They're kept in `data\ui\layout.json`, so updates keep them.
+- Ctrl+K finds any screen, layout, setting or tool. One help line at the bottom explains whatever you point at.
+- Every move (screens, sheet, drawers, tabs, the Now and tuner needles) runs on one spring: quick, a small overshoot, then still.
+- Spectrogram: each swara of the raga is labelled on the left with its Western note and Hz; the pointer readout shows swara, note, Hz and cents.
+
 ## Build 26 (2026-12-19): chord flow
 - Practice → **chord flow**: the seven chords of any thaat at fixed places: away on the left, home in the middle, pull on the right. Names as Sa Re Ga, C Dm, I ii V, or all at once.
 - **mode** in the top bar: pick a thaat by its Western mode name (Dorian · Kafi, Lydian · Kalyan, …) or let it follow the raga. It opens chord flow.

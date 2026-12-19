@@ -18,7 +18,7 @@ export class Overtones {
     subscribe(f => this.push(f));
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
-    animate(() => this.draw());
+    animate(() => this.draw(), canvas);
   }
 
   resize() {

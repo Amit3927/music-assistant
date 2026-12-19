@@ -3,12 +3,13 @@ from __future__ import annotations
 
 import argparse
 import asyncio
+import json
 import os
 import threading
 import webbrowser
 from pathlib import Path
 
-from fastapi import FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
+from fastapi import Body, FastAPI, File, Form, HTTPException, UploadFile, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -26,7 +27,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-19 build 26"
+VERSION = "2026-12-19 build 27"
 app = FastAPI(title="Music Assistant")
 
 
@@ -434,6 +435,47 @@ def pattern_live_user_get():
 def pattern_live_user_put(req: PatternUser):
     from . import pattern
     return pattern.save_user(_live_folder(), _dump(req))
+
+
+# ---- dashboard layouts (build 27): which screens, where and how big; kept in the data folder ----
+def _layout_file() -> Path:
+    return DATA / "ui" / "layout.json"
+
+
+@app.get("/api/ui/layout")
+def ui_layout_get():
+    p = _layout_file()
+    if not p.exists():
+        return {}
+    try:
+        return json.loads(p.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return {}
+
+
+@app.post("/api/ui/layout")
+def ui_layout_put(body: dict = Body(...)):
+    lays = body.get("lays")
+    if not isinstance(lays, dict) or len(lays) > 50:
+        raise HTTPException(400, "lays must be a dict of at most 50 layouts")
+    clean = {}
+    for name, items in lays.items():
+        if not isinstance(name, str) or not isinstance(items, list):
+            continue
+        rows = []
+        for i in items[:20]:
+            try:
+                rows.append([str(i[0])[:20], max(1, min(12, int(i[1]))), max(1, min(24, int(i[2])))])
+            except (TypeError, ValueError, IndexError):
+                continue
+        clean[name[:30]] = rows
+    out = {"lays": clean, "cur": str(body.get("cur", "Play"))[:30]}
+    p = _layout_file()
+    p.parent.mkdir(parents=True, exist_ok=True)
+    tmp = p.with_suffix(".tmp")
+    tmp.write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    tmp.replace(p)
+    return out
 
 
 @app.get("/api/library/{sid}/{name}")
