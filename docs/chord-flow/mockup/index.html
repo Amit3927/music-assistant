@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chord flow mockup</title>
+<meta name="claude:search" content="A clickable mockup of a chord flow practice screen for a guitar learning app. Seven chords of an Indian thaat sit at fixed places (away, home, pull) on a dark canvas with arrows to the likely next chord; you tap chords to build and hear a loop, play it by ear, and see it on a guitar neck and keyboard. Swara and Western chord names, modes as thaats.">
+<link rel="stylesheet" href="./style.css">
+<style>
+  html, body { height: auto; }
+  body { padding-top: 52px; }
+  .mock-bar { position: fixed; top: 0; left: 0; right: 0; z-index: 40; display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; padding: 8px 14px; background: #0b0b14; border-bottom: 1px solid var(--line); font-size: 13px; }
+  .mock-bar b { color: #fff; letter-spacing: .03em; }
+  .mock-bar select { background: #111120; color: var(--text); border: 1px solid #26263c; border-radius: 6px; font: inherit; padding: 3px 6px; }
+  .mock-bar .note { margin-left: auto; color: var(--muted); font-size: 12px; }
+  /* the screen sits in the page here instead of over the app */
+  .practice-screen { position: relative; inset: auto; margin: 8px; box-shadow: none; }
+  .practice-screen.pr-chords { overflow: visible; }
+  .pr-close { display: none; }
+  .mock-help { margin: 8px 8px 0; padding: 8px 12px; border: 1px solid var(--line); border-radius: 8px; background: #0b0b14; font-size: 13px; color: var(--muted); }
+  .mock-help b { color: var(--text); }
+</style>
+</head>
+<body>
+<div class="mock-bar">
+  <b>Music Assistant</b>
+  <label>Sa <select id="sa"></select></label>
+  <label>raga <select id="raga"></select></label>
+  <span class="note">Mockup of build 26 · the mic and ◆ Map work only in the app</span>
+</div>
+<div class="mock-help">
+  <b>Try:</b> tap chords on the ring (or press <b>1</b>–<b>7</b>) to hear them and build a loop · <b>▶ app plays</b> (Space) · <b>you lead</b> (L) waits for you · <b>by ear</b> (E) tests your ear · pick a path · switch thaat under <b>Hear your loop in</b> · Backspace removes the last chord.
+</div>
+<section id="practice" class="panel practice-screen hidden"></section>
+<script>
+{
+  // the viewer's frame may refuse storage: keep settings in memory then
+  try { localStorage.setItem('_t', '1'); localStorage.removeItem('_t'); }
+  catch {
+    const m = new Map();
+    Object.defineProperty(window, 'localStorage', { value: { getItem: k => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: k => m.delete(k) } });
+  }
+}
+</script>
+<script type="module">
+import { state, RAGAS, WESTERN, setRaga, settingsChanged } from './js/music.js';
+import { Practice } from './js/practice.js';
+const $ = id => document.getElementById(id);
+$('sa').innerHTML = WESTERN.map((n, i) => `<option value="${i}">${n}</option>`).join('');
+$('raga').innerHTML = Object.keys(RAGAS).map(r => `<option>${r}</option>`).join('');
+setRaga('Bilawal'); state.saPc = 4;
+$('sa').value = state.saPc; $('raga').value = state.raga;
+$('sa').onchange = e => { state.saPc = +e.target.value; settingsChanged(); };
+$('raga').onchange = e => { setRaga(e.target.value); settingsChanged(); };
+const p = new Practice($('practice'));
+p.open(true);
+p.setMode('chords');
+</script>
+</body>
+</html>
