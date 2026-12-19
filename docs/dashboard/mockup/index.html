@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard mockup</title>
+<meta name="claude:search" content="A clickable mockup of a music practice dashboard with a slim top bar and screens you can add, remove, drag and resize. Panels show a live spectrogram, a swara wheel, a raga fretboard, a pitch needle and rhythm lanes on a dark studio background. All motion runs on spring physics. Similar to a DAW or an audio analysis workspace.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jost:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:dark;
+  --bg:#07070d;--panel:#0e0e18;--raise:#151524;--line:#20202f;--line2:#2c2c42;
+  --ink:#e6e6f0;--soft:#a3a3bb;--mute:#6c6c86;--teal:#47d1c3;--teal2:#1d5a54;--red:#ff5a6e;
+  --u:8px;--r:10px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.45 Jost,system-ui,"Segoe UI",sans-serif;font-variant-numeric:tabular-nums;overflow:hidden;display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+svg.i{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;flex:none}
+
+/* ---------- top bar: five things ---------- */
+header{user-select:none;display:flex;align-items:center;gap:calc(var(--u)*2);height:56px;padding:0 calc(var(--u)*2);border-bottom:1px solid var(--line);background:#09090f;flex:none;position:relative;z-index:30}
+.brand{font-weight:600;font-size:15px;white-space:nowrap}
+.brand small{color:var(--mute);font-weight:400;margin-left:6px}
+.go{display:flex;align-items:center;gap:10px;height:40px;padding:0 18px 0 14px;border-radius:20px;border:1px solid var(--teal2);background:#0f2a27;font-weight:500;white-space:nowrap}
+.go .dot{width:12px;height:12px;border-radius:50%;background:var(--teal)}
+.go.on{background:#2a1118;border-color:#6b2433}.go.on .dot{background:var(--red);border-radius:3px}
+.meter{width:84px;height:6px;border-radius:3px;background:var(--raise);overflow:hidden}
+.meter i{display:block;height:100%;width:0;background:var(--teal);border-radius:3px}
+.chip{display:flex;align-items:center;gap:8px;height:36px;padding:0 12px;border-radius:18px;border:1px solid var(--line2);background:var(--panel);white-space:nowrap}
+.chip b{font-weight:600}.chip span{color:var(--soft)}
+.tabs{display:flex;gap:2px;padding:3px;border-radius:12px;background:var(--panel);border:1px solid var(--line);margin-left:auto}
+.tabs button{height:32px;padding:0 14px;border:0;border-radius:9px;background:none;color:var(--soft);white-space:nowrap}
+.tabs button.on{background:var(--raise);color:var(--ink)}
+.ib{width:40px;height:40px;display:grid;place-items:center;border-radius:10px;border:1px solid transparent;background:none;color:var(--soft)}
+.ib:hover{background:var(--raise);color:var(--ink)}
+.cap{display:flex;align-items:center;gap:8px;height:36px;padding:0 14px;border-radius:18px;border:1px solid #3b3354;background:#18142a;color:#d9cfff;white-space:nowrap}
+.cap .d{width:9px;height:9px;transform:rotate(45deg);background:#b9a6ff}
+
+/* ---------- layout strip ---------- */
+.strip{user-select:none;display:flex;align-items:center;gap:var(--u);padding:calc(var(--u)*1.5) calc(var(--u)*2) 0;flex:none}
+.lay{height:32px;padding:0 14px;border-radius:16px;border:1px solid var(--line);background:none;color:var(--soft);white-space:nowrap}
+.lay.on{border-color:var(--teal2);color:var(--ink);background:#0f1f1d}
+.add{margin-left:auto;display:flex;align-items:center;gap:6px;height:32px;padding:0 14px;border-radius:16px;border:1px dashed var(--line2);background:none;color:var(--soft);white-space:nowrap}
+.add:hover{color:var(--ink);border-color:var(--teal2)}
+.hint{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* ---------- the grid of screens ---------- */
+main{flex:1;overflow:auto;padding:calc(var(--u)*1.5) calc(var(--u)*2) calc(var(--u)*6)}
+.grid{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));grid-auto-rows:64px;grid-auto-flow:dense;gap:var(--u);position:relative}
+.p{grid-column:span var(--w);grid-row:span var(--h);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);display:flex;flex-direction:column;overflow:hidden;position:relative;will-change:transform;transform-origin:50% 40%}
+.p.lift{z-index:20;box-shadow:0 24px 60px #000c,0 0 0 1px var(--line2)}
+.p.ghost{opacity:0}
+.ph{display:flex;align-items:center;gap:var(--u);height:40px;padding:0 6px 0 12px;border-bottom:1px solid var(--line);flex:none;cursor:grab;user-select:none;touch-action:none}
+.ph:active{cursor:grabbing}
+.ph .t{font-weight:600;font-size:14px;white-space:nowrap}
+.ph .s{color:var(--mute);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;flex:1}
+.seg{display:flex;border:1px solid var(--line2);border-radius:8px;overflow:hidden;flex:none}
+.seg button{height:26px;padding:0 10px;border:0;background:none;color:var(--soft);font-size:13px}
+.seg button.on{background:var(--raise);color:var(--ink)}
+.pb{width:32px;height:32px;display:grid;place-items:center;border:0;border-radius:8px;background:none;color:var(--mute);flex:none}
+.pb:hover{background:var(--raise);color:var(--ink)}
+.p canvas{flex:1;width:100%;height:0;display:block}
+.rz{position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none}
+.rz::after{content:"";position:absolute;right:5px;bottom:5px;width:8px;height:8px;border-right:2px solid var(--line2);border-bottom:2px solid var(--line2);border-radius:0 0 3px 0}
+.p:hover .rz::after{border-color:var(--mute)}
+.p.max{position:fixed;inset:72px 16px 16px;z-index:25;box-shadow:0 30px 90px #000e}
+
+/* ---------- tray, sheet, palette ---------- */
+.pop{position:fixed;z-index:40;background:#10101b;border:1px solid var(--line2);border-radius:14px;box-shadow:0 24px 70px #000d;transform-origin:top right;will-change:transform,opacity}
+.tray{right:16px;top:112px;width:min(520px,calc(100vw - 32px));padding:calc(var(--u)*2)}
+.tray h3,.sheet h3{margin:0 0 4px;font-size:15px;font-weight:600}
+.tray p,.sheet p{margin:0 0 12px;color:var(--mute);font-size:13px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:var(--u)}
+.card{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--panel);text-align:left}
+.card:hover{border-color:var(--teal2)}
+.card.in{opacity:.45}
+.card canvas{width:100%;height:56px;border-radius:6px;background:#08080e}
+.card b{font-weight:500;font-size:14px}.card span{color:var(--mute);font-size:12.5px;line-height:1.3}
+.scrim{position:fixed;inset:0;z-index:35;background:#0008;opacity:0}
+.sheet{position:fixed;z-index:40;top:0;right:0;bottom:0;width:min(380px,100vw);background:#0d0d17;border-left:1px solid var(--line2);padding:calc(var(--u)*2.5);overflow:auto;will-change:transform}
+.row{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:48px;border-bottom:1px solid var(--line)}
+.row label{color:var(--soft)}
+.row select,.row input[type=range]{accent-color:var(--teal)}
+.row select{height:36px;background:var(--panel);border:1px solid var(--line2);border-radius:8px;padding:0 8px;max-width:200px;font-size:14px}
+.grp{margin:20px 0 4px;color:var(--mute);font-size:13px}
+.tool{display:flex;align-items:center;gap:10px;width:100%;height:44px;padding:0 10px;border:0;border-radius:8px;background:none;text-align:left}
+.tool:hover{background:var(--raise)}
+.tool kbd{margin-left:auto}
+kbd{font:12px Jost,system-ui;color:var(--mute);border:1px solid var(--line2);border-radius:5px;padding:1px 6px}
+.pal{left:50%;top:84px;width:min(560px,calc(100vw - 32px));margin-left:calc(min(560px,calc(100vw - 32px)) / -2);padding:8px;transform-origin:top center}
+.pal input{width:100%;height:48px;border:0;border-bottom:1px solid var(--line);background:none;padding:0 12px;font-size:16px;outline:none}
+.pal ul{list-style:none;margin:6px 0 0;padding:0;max-height:340px;overflow:auto}
+.pal li{display:flex;align-items:center;gap:10px;height:42px;padding:0 12px;border-radius:8px;color:var(--soft)}
+.pal li.sel{background:var(--raise);color:var(--ink)}
+.pal li span{margin-left:auto;color:var(--mute);font-size:13px}
+.hide{display:none!important}
+
+/* ---------- full screens ---------- */
+.screen{flex:1;display:grid;place-items:center;color:var(--mute);text-align:center;padding:24px}
+.screen b{display:block;color:var(--ink);font-size:22px;font-weight:600;margin-bottom:6px}
+
+/* ---------- help line (one place for hints, like Ableton's info view) ---------- */
+footer{display:flex;align-items:center;gap:12px;height:30px;padding:0 16px;border-top:1px solid var(--line);color:var(--mute);font-size:13px;flex:none;white-space:nowrap;overflow:hidden}
+footer b{color:var(--soft);font-weight:500}
+.note{margin-left:auto;font-size:12.5px}
+
+@media (max-width:900px){.brand small,.chip span,.hint,.cap em{display:none}.meter{width:48px}}
+@media (max-width:700px){.p{grid-column:span 12!important}.tabs button{padding:0 9px}.brand{display:none}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">Music Assistant<small>dashboard mockup</small></div>
+  <button class="go" id="go" data-h="Start or stop listening. Enter key."><span class="dot"></span><span id="gol">Start listening</span></button>
+  <div class="meter" data-h="Input level"><i id="lvl"></i></div>
+  <button class="chip" id="sachip" data-h="Your Sa and raga. Click to change."><b>Sa = D</b><span>Yaman</span></button>
+  <nav class="tabs" id="tabs">
+    <button class="on" data-s="dash" data-h="Your screens">Dashboard</button>
+    <button data-s="practice" data-h="The neck and keyboard, without playing">Practice</button>
+    <button data-s="map" data-h="Your knowledge map">Map</button>
+  </nav>
+  <button class="cap" id="cap" data-h="Keep this moment on your knowledge map. M key."><i class="d"></i><em style="font-style:normal">Map</em></button>
+  <button class="ib" id="menu" aria-label="Settings and tools" data-h="Mic, names, tuner, songs, record, feedback. Ctrl+K finds anything."><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+</header>
+
+<div id="dash" style="flex:1;display:flex;flex-direction:column;min-height:0">
+  <div class="strip">
+    <div id="lays" style="display:flex;gap:8px;flex-wrap:nowrap;overflow:auto"></div>
+    <span class="hint" id="hint">Drag a title to move · drag the corner to resize</span>
+    <button class="add" id="addb" data-h="Bring back a hidden screen"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Screens <span id="hcount" style="color:var(--mute)"></span></button>
+  </div>
+  <main id="main"><div class="grid" id="grid"></div></main>
+</div>
+<div id="practice" class="screen hide"><div><b>Practice</b>The neck, keyboard and chord flow live here, full width.</div></div>
+<div id="map" class="screen hide"><div><b>Knowledge map</b>Your 3D map opens here, full width.</div></div>
+
+<footer><b id="fh">Tip</b><span id="ft">Point at anything to see what it does here, instead of tooltips.</span><span class="note">Mockup: the sound and data are made up</span></footer>
+
+<div class="scrim hide" id="scrim"></div>
+<div class="pop tray hide" id="tray">
+  <h3>Screens</h3>
+  <p>Click one to add it. Faded ones are already on your dashboard. A hidden screen stops drawing, so the laptop does less work.</p>
+  <div class="cards" id="cards"></div>
+</div>
+<aside class="sheet hide" id="sheet">
+  <div style="display:flex;align-items:center;justify-content:space-between"><h3>Settings and tools</h3><button class="pb" id="sheetx" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="grp">Listening</div>
+  <div class="row"><label for="mic">Microphone</label><select id="mic"><option>Input 1 · Microphone array</option><option>Input 9 · WASAPI</option></select></div>
+  <div class="row"><label for="gate">Gate</label><input id="gate" type="range" min="-90" max="-20" value="-58"></div>
+  <div class="row"><label>Quiet room</label><button class="lay" id="quiet">Measure 2 s</button></div>
+  <div class="grp">Notes</div>
+  <div class="row"><label>Names</label><div class="seg"><button class="on">Sa Re Ga</button><button>C D E</button><button>both</button></div></div>
+  <div class="row"><label>True place</label><div class="seg"><button class="on">pure</button><button>fretted</button></div></div>
+  <div class="row"><label for="tol">Close enough</label><input id="tol" type="range" min="5" max="50" value="25"></div>
+  <div class="grp">Tools</div>
+  <button class="tool"><svg class="i" viewBox="0 0 24 24"><path d="M12 3v10M8 9l4 4 4-4M5 19h14"/></svg>Songs<kbd>S</kbd></button>
+  <button class="tool"><svg class="i" viewBox="0 0 24 24"><path d="M12 4v16M7 9l5-5 5 5"/></svg>Tuner<kbd>T</kbd></button>
+  <button class="tool"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/></svg>Record session<kbd>R</kbd></button>
+  <button class="tool"><svg class="i" viewBox="0 0 24 24"><path d="M6 5h12v14H6zM10 5v14"/></svg>Freeze all views<kbd>F</kbd></button>
+  <button class="tool"><svg class="i" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg>Give feedback<kbd>?</kbd></button>
+</aside>
+<div class="pop pal hide" id="pal">
+  <input id="q" placeholder="Find a screen, setting or tool" autocomplete="off" aria-label="Find">
+  <ul id="res"></ul>
+</div>
+
+<script>
+{
+const $ = id => document.getElementById(id);
+const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ======== one spring for everything ========
+   a mass on a spring with damping: quick, a small overshoot, then it rests and stops. */
+const S = { k: 420, c: 34, m: 1 };            // stiffness, damping, mass (damping ratio ≈ 0.83)
+const springs = new Set();
+function spring(from, to, onStep, opt = {}) {
+  const s = { x: from, v: opt.v || 0, to, onStep, k: opt.k || S.k, c: opt.c || S.c, done: opt.done };
+  if (reduce) { onStep(to); s.done && s.done(); return s; }
+  springs.add(s); kick(); return s;
+}
+let running = false;
+function kick() { if (!running) { running = true; requestAnimationFrame(tick); } }
+let last = 0;
+function tick(t) {
+  const dt = Math.min(0.032, last ? (t - last) / 1000 : 0.016); last = t;
+  for (const s of springs) {
+    for (let i = 0; i < 4; i++) {                 // 4 sub-steps keep it stable
+      const a = (-s.k * (s.x - s.to) - s.c * s.v) / S.m;
+      s.v += a * dt / 4; s.x += s.v * dt / 4;
+    }
+    if (Math.abs(s.v) < 0.01 && Math.abs(s.x - s.to) < 0.001) { s.x = s.to; springs.delete(s); s.onStep(s.x); s.done && s.done(); }
+    else s.onStep(s.x);
+  }
+  if (springs.size) requestAnimationFrame(tick); else { running = false; last = 0; }
+}
+
+/* ======== screens ======== */
+const SCREENS = {
+  spec:   { t: 'Spectrogram', s: 'notes and overtones, last 20 min', w: 8, h: 5, segs: ['notes', 'heat'] },
+  now:    { t: 'Now', s: 'the swara you are on', w: 4, h: 5 },
+  wheel:  { t: 'Swara wheel', s: 'what sounds together', w: 4, h: 6, segs: ['live', 'hold'] },
+  raga:   { t: 'Raga map', s: 'Yaman on your neck', w: 8, h: 6, segs: ['fretboard', 'lanes'] },
+  track:  { t: 'Your track', s: 'steps between notes', w: 6, h: 5 },
+  pattern:{ t: 'Pattern', s: 'every piece of the kit, one lane each', w: 12, h: 6, segs: ['lanes', 'cycle', '3D'] },
+  over:   { t: 'Overtones', s: 'strength of each partial', w: 4, h: 4 },
+  shape:  { t: 'Song shape', s: 'one row per instrument', w: 8, h: 6, segs: ['tracks', '3D'] },
+  noticed:{ t: 'Noticed', s: 'observations, never grades', w: 4, h: 4 },
+};
+const PRESETS = {
+  'Play':          [['spec', 8, 5], ['now', 4, 5], ['wheel', 4, 6], ['raga', 8, 6]],
+  'Study a song':  [['shape', 8, 6], ['noticed', 4, 6], ['pattern', 12, 6], ['track', 6, 5], ['spec', 6, 5]],
+  'Everything':    Object.entries(SCREENS).map(([k, v]) => [k, v.w, v.h]),
+};
+let store = {};
+try { store = JSON.parse(localStorage.getItem('ma-dash') || '{}'); } catch {}
+let lays = store.lays || JSON.parse(JSON.stringify(PRESETS));
+let cur = store.cur && lays[store.cur] ? store.cur : 'Play';
+let items = lays[cur].map(a => ({ id: a[0], w: a[1], h: a[2] }));
+const save = () => { lays[cur] = items.map(i => [i.id, i.w, i.h]); try { localStorage.setItem('ma-dash', JSON.stringify({ lays, cur })); } catch {} };
+
+const grid = $('grid'), els = {};
+const ico = { x: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>', max: '<svg class="i" viewBox="0 0 24 24"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>' };
+function make(id) {
+  const d = SCREENS[id], el = document.createElement('section');
+  el.className = 'p'; el.dataset.id = id;
+  el.innerHTML = `<div class="ph" data-h="Drag to move. Double-click to fill the window."><span class="t">${d.t}</span><span class="s">${d.s}</span>${d.segs ? `<div class="seg">${d.segs.map((x, i) => `<button class="${i ? '' : 'on'}">${x}</button>`).join('')}</div>` : ''}<button class="pb mx" aria-label="Fill the window" data-h="Fill the window. Esc to go back.">${ico.max}</button><button class="pb cl" aria-label="Hide ${d.t}" data-h="Hide this screen. Bring it back from Screens.">${ico.x}</button></div><canvas></canvas><div class="rz" data-h="Drag to resize. It snaps to the grid."></div>`;
+  el.querySelector('.cl').onclick = () => remove(id);
+  el.querySelector('.mx').onclick = () => maxi(el);
+  el.querySelector('.ph').ondblclick = e => { if (!e.target.closest('button')) maxi(el); };
+  el.querySelectorAll('.seg button').forEach(b => b.onclick = () => { b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+  el.querySelector('.ph').addEventListener('pointerdown', e => { if (!e.target.closest('button')) startDrag(e, el); });
+  el.querySelector('.rz').addEventListener('pointerdown', e => startResize(e, el));
+  return el;
+}
+function apply(el, it) { el.style.setProperty('--w', it.w); el.style.setProperty('--h', it.h); }
+
+/* FLIP: measure, change the layout, then let springs carry each panel from where it was. */
+const pos = new Map();   // id -> {x,y, sx, sy}
+function flip(change, skip) {
+  const before = new Map();
+  for (const id in els) before.set(id, els[id].getBoundingClientRect());
+  change();
+  for (const id in els) {
+    if (id === skip) continue;
+    const el = els[id], a = before.get(id); if (!a) continue;
+    el.style.transform = ''; const b = el.getBoundingClientRect();
+    const dx = a.left - b.left, dy = a.top - b.top, sx = a.width / b.width, sy = a.height / b.height;
+    if (Math.abs(dx) + Math.abs(dy) < 0.5 && Math.abs(sx - 1) + Math.abs(sy - 1) < 0.005) continue;
+    animate(el, dx, dy, sx, sy);
+  }
+}
+function animate(el, dx, dy, sx, sy) {
+  el.style.transformOrigin = '0 0';
+  const st = el._st || (el._st = {});
+  st.dx = dx; st.dy = dy; st.sx = sx; st.sy = sy;
+  st.sp && springs.delete(st.sp);
+  st.sp = spring(1, 0, p => { el.style.transform = p ? `translate(${st.dx * p}px,${st.dy * p}px) scale(${1 + (st.sx - 1) * p},${1 + (st.sy - 1) * p})` : ''; });
+}
+
+function render() {
+  grid.textContent = '';
+  for (const k in els) delete els[k];
+  items.forEach(it => { const el = make(it.id); apply(el, it); els[it.id] = el; grid.appendChild(el); });
+  drawLays(); count();
+}
+function count() { const n = Object.keys(SCREENS).length - items.length; $('hcount').textContent = n ? n + ' hidden' : ''; }
+
+function remove(id) {
+  const el = els[id]; if (!el || el._leaving) return; el._leaving = true;
+  el.style.transformOrigin = '50% 40%';
+  spring(1, 0, p => { el.style.opacity = p; el.style.transform = `scale(${0.9 + 0.1 * p})`; }, { k: 600, c: 50, done: () => {
+    flip(() => { items = items.filter(i => i.id !== id); el.remove(); delete els[id]; });
+    save(); count(); markCustom();
+  } });
+}
+function add(id) {
+  if (els[id]) { pulse(els[id]); return; }
+  const d = SCREENS[id], it = { id, w: d.w, h: d.h };
+  flip(() => { items.push(it); const el = make(id); apply(el, it); els[id] = el; grid.appendChild(el); }, id);
+  const el = els[id];
+  el.style.transformOrigin = '50% 40%';
+  spring(0, 1, p => { el.style.opacity = Math.min(1, p * 1.4); el.style.transform = p === 1 ? '' : `scale(${0.88 + 0.12 * p}) translateY(${(1 - p) * 24}px)`; });
+  el.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'nearest' });
+  save(); count(); markCustom();
+}
+function pulse(el) { el.style.transformOrigin = '50% 50%'; spring(1, 0, p => el.style.transform = p ? `scale(${1 + 0.03 * Math.sin(p * Math.PI)})` : '', { v: 0, k: 300, c: 14 }); el.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); }
+
+/* drag a panel by its title: it lifts, follows your hand, others make room, it settles into its slot */
+function startDrag(e, el) {
+  if (el.classList.contains('max')) return;
+  e.preventDefault();
+  const id = el.dataset.id, r0 = el.getBoundingClientRect(), ox = e.clientX - r0.left, oy = e.clientY - r0.top;
+  let moved = false, lift = 0, lx = r0.left, ly = r0.top;
+  const st = el._st || (el._st = {}); st.sp && springs.delete(st.sp);
+  const show = () => { const g = grid.getBoundingClientRect(), bx = g.left + el.offsetLeft, by = g.top + el.offsetTop; const tx = lx - bx, ty = ly - by; el.dataset.tx = tx; el.dataset.ty = ty; el.style.transformOrigin = `${ox}px ${oy}px`; el.style.transform = `translate(${tx}px,${ty}px) scale(${1 + 0.025 * lift})`; };
+  const mv = ev => {
+    if (!moved && Math.hypot(ev.clientX - e.clientX, ev.clientY - e.clientY) < 4) return;
+    if (!moved) { moved = true; el.classList.add('lift'); spring(0, 1, p => { lift = p; show(); }); }
+    lx = ev.clientX - ox; ly = ev.clientY - oy;
+    // which slot is under the hand?
+    const over = document.elementsFromPoint(ev.clientX, ev.clientY).map(n => n.closest && n.closest('.p')).find(p => p && p !== el);
+    if (over) {
+      const a = items.findIndex(i => i.id === id), b = items.findIndex(i => i.id === over.dataset.id);
+      if (a !== b) flip(() => { const [it] = items.splice(a, 1); items.splice(b, 0, it); grid.insertBefore(el, b > a ? over.nextSibling : over); }, id);
+    }
+    show();
+    autoscroll(ev.clientY);
+  };
+  const up = () => {
+    removeEventListener('pointermove', mv); removeEventListener('pointerup', up);
+    if (!moved) return;
+    const tx = parseFloat(el.dataset.tx) || 0, ty = parseFloat(el.dataset.ty) || 0;
+    spring(1, 0, p => { el.style.transform = p ? `translate(${tx * p}px,${ty * p}px) scale(${1 + 0.025 * p})` : ''; if (!p) { el.classList.remove('lift'); el.dataset.tx = el.dataset.ty = 0; } });
+    save(); markCustom();
+  };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+function autoscroll(y) { const m = $('main'), r = m.getBoundingClientRect(); if (y > r.bottom - 40) m.scrollTop += 12; else if (y < r.top + 40) m.scrollTop -= 12; }
+
+/* resize from the corner: snaps to 12 columns and 64 px rows, the rest reflow on springs */
+function startResize(e, el) {
+  e.preventDefault(); e.stopPropagation();
+  const it = items.find(i => i.id === el.dataset.id), gr = grid.getBoundingClientRect();
+  const col = (gr.width + 8) / 12, row = 64 + 8, x0 = e.clientX, y0 = e.clientY, w0 = it.w, h0 = it.h;
+  el.classList.add('lift');
+  const mv = ev => {
+    const w = Math.max(3, Math.min(12, Math.round(w0 + (ev.clientX - x0) / col))), h = Math.max(3, Math.min(12, Math.round(h0 + (ev.clientY - y0) / row)));
+    if (w !== it.w || h !== it.h) flip(() => { it.w = w; it.h = h; apply(el, it); });
+  };
+  const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); el.classList.remove('lift'); save(); markCustom(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', up);
+}
+
+function maxi(el) {
+  const a = el.getBoundingClientRect(), on = !el.classList.contains('max');
+  document.querySelectorAll('.p.max').forEach(x => x !== el && x.classList.remove('max'));
+  el.classList.toggle('max', on);
+  const b = el.getBoundingClientRect();
+  animate(el, a.left - b.left, a.top - b.top, a.width / b.width, a.height / b.height);
+}
+
+/* ======== layouts ======== */
+let custom = false;
+function markCustom() { custom = true; drawLays(); }
+function drawLays() {
+  $('lays').innerHTML = Object.keys(lays).map(n => `<button class="lay ${n === cur ? 'on' : ''}" data-l="${n}" data-h="Switch to your ${n} layout">${n}</button>`).join('') +
+    `<button class="lay" id="savel" data-h="Keep this arrangement under a name" style="border-style:dashed">Save as…</button>`;
+  $('lays').querySelectorAll('[data-l]').forEach(b => b.onclick = () => switchTo(b.dataset.l));
+  $('savel').onclick = () => {
+    const n = 'My layout ' + (Object.keys(lays).length - 2);
+    lays[n] = items.map(i => [i.id, i.w, i.h]); cur = n; save(); drawLays();
+    help('Saved', `"${n}". In the app you name it yourself.`);
+  };
+}
+function switchTo(n) {
+  if (n === cur) return;
+  save(); cur = n;
+  const next = lays[n].map(a => ({ id: a[0], w: a[1], h: a[2] }));
+  const gone = items.filter(i => !next.find(x => x.id === i.id)).map(i => i.id);
+  gone.forEach(id => { const el = els[id]; spring(1, 0, p => { el.style.opacity = p; }, { k: 700, c: 55 }); });
+  setTimeout(() => {
+    flip(() => {
+      gone.forEach(id => { els[id].remove(); delete els[id]; });
+      items = next;
+      items.forEach(it => { let el = els[it.id]; if (!el) { el = make(it.id); els[it.id] = el; el._new = true; } apply(el, it); grid.appendChild(el); });
+    });
+    for (const id in els) if (els[id]._new) { const el = els[id]; el._new = false; el.style.transformOrigin = '50% 40%'; spring(0, 1, p => { el.style.opacity = Math.min(1, p * 1.4); el.style.transform = p === 1 ? '' : `scale(${0.9 + 0.1 * p})`; }); }
+    $('main').scrollTo({ top: 0, behavior: reduce ? 'auto' : 'smooth' }); save(); drawLays(); count();
+  }, reduce ? 0 : 140);
+}
+
+/* ======== tray, sheet, palette: they all open on the same spring ======== */
+function pop(el, on, from = 'scale') {
+  if (on) el.classList.remove('hide');
+  const st = el._p || (el._p = { x: on ? 0 : 1 });
+  st.sp && springs.delete(st.sp);
+  st.sp = spring(st.x, on ? 1 : 0, p => {
+    st.x = p;
+    el.style.opacity = Math.max(0, Math.min(1, p * 1.3));
+    el.style.transform = from === 'side' ? `translateX(${(1 - p) * 105}%)` : `translateY(${(1 - p) * -10}px) scale(${0.94 + 0.06 * p})`;
+    if (!on && p < 0.01) el.classList.add('hide');
+  }, { k: 520, c: 40 });
+}
+const scrim = $('scrim');
+function scrimOn(on) { if (on) scrim.classList.remove('hide'); spring(on ? 0 : 1, on ? 1 : 0, p => { scrim.style.opacity = p; if (!on && p < 0.01) scrim.classList.add('hide'); }, { k: 500, c: 45 }); }
+let open = null;
+function close() { if (!open) return; pop($(open), false, open === 'sheet' ? 'side' : 'scale'); scrimOn(false); open = null; }
+function show(id) { if (open === id) return close(); close(); open = id; pop($(id), true, id === 'sheet' ? 'side' : 'scale'); scrimOn(true); }
+document.querySelectorAll('.sheet .seg button').forEach(b => b.onclick = () => b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)));
+scrim.onclick = close; $('sheetx').onclick = close;
+$('menu').onclick = () => show('sheet');
+$('addb').onclick = () => { show('tray'); drawCards(); };
+function drawCards() {
+  $('cards').innerHTML = Object.entries(SCREENS).map(([k, d]) => `<button class="card ${els[k] ? 'in' : ''}" data-k="${k}"><canvas data-k="${k}"></canvas><b>${d.t}</b><span>${d.s}</span></button>`).join('');
+  $('cards').querySelectorAll('.card').forEach(c => c.onclick = () => { close(); setTimeout(() => add(c.dataset.k), 120); });
+  $('cards').querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(); c.width = r.width * 4; c.height = r.height * 4; DRAW[c.dataset.k](c.getContext('2d'), c.width, c.height, 1.6); });
+}
+
+const CMDS = () => [
+  ...Object.entries(SCREENS).map(([k, d]) => ({ n: (els[k] ? 'Go to ' : 'Add ') + d.t, s: 'screen', f: () => add(k) })),
+  ...Object.keys(lays).map(n => ({ n: 'Layout: ' + n, s: 'layout', f: () => switchTo(n) })),
+  ...['Microphone', 'Gate', 'Sa Re Ga or C D E', 'Pure or fretted', 'Songs', 'Tuner', 'Record session', 'Give feedback'].map(n => ({ n, s: 'settings', f: () => show('sheet') })),
+  { n: 'Practice', s: 'screen', f: () => tab('practice') }, { n: 'Knowledge map', s: 'screen', f: () => tab('map') },
+];
+let sel = 0, hits = [];
+function find() {
+  const q = $('q').value.toLowerCase().trim();
+  hits = CMDS().filter(c => !q || c.n.toLowerCase().includes(q)).slice(0, 9); sel = 0; list();
+}
+function list() { $('res').innerHTML = hits.map((c, i) => `<li class="${i === sel ? 'sel' : ''}" data-i="${i}">${c.n}<span>${c.s}</span></li>`).join(''); $('res').querySelectorAll('li').forEach(li => li.onclick = () => run(+li.dataset.i)); }
+function run(i) { const c = hits[i]; close(); c && setTimeout(c.f, 100); }
+$('q').oninput = find;
+$('q').onkeydown = e => { if (e.key === 'ArrowDown') { sel = Math.min(hits.length - 1, sel + 1); list(); e.preventDefault(); } else if (e.key === 'ArrowUp') { sel = Math.max(0, sel - 1); list(); e.preventDefault(); } else if (e.key === 'Enter') run(sel); };
+addEventListener('keydown', e => {
+  if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('q').value = ''; find(); show('pal'); setTimeout(() => $('q').focus(), 30); }
+  else if (e.key === 'Escape') { if (open) close(); else document.querySelectorAll('.p.max').forEach(maxi); }
+  else if (e.key === 'Enter' && !open && document.activeElement === document.body) $('go').click();
+});
+
+/* ======== tabs: Dashboard / Practice / Map slide on the spring ======== */
+let curTab = 'dash';
+function tab(s) {
+  if (s === curTab) return;
+  const order = ['dash', 'practice', 'map'], dir = order.indexOf(s) > order.indexOf(curTab) ? 1 : -1;
+  $('tabs').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.s === s));
+  const a = $(curTab), b = $(s); a.classList.add('hide'); b.classList.remove('hide'); curTab = s;
+  spring(1, 0, p => { b.style.transform = p ? `translateX(${dir * p * 40}px)` : ''; b.style.opacity = 1 - p; });
+}
+$('tabs').querySelectorAll('button').forEach(b => b.onclick = () => tab(b.dataset.s));
+
+/* ======== help line ======== */
+function help(h, t) { $('fh').textContent = h; $('ft').textContent = t; }
+document.addEventListener('pointerover', e => { const n = e.target.closest('[data-h]'); if (n) help(n.closest('.p') ? SCREENS[n.closest('.p').dataset.id].t : (n.textContent.trim().split('\n')[0].slice(0, 24) || 'Menu'), n.dataset.h); });
+
+/* ======== start / stop and the made-up sound ======== */
+let on = false;
+$('go').onclick = () => { on = !on; $('go').classList.toggle('on', on); $('gol').textContent = on ? 'Stop' : 'Start listening'; };
+$('cap').onclick = () => help('Map', 'Kept this moment. In the app the capture card opens here.');
+$('sachip').onclick = () => help('Sa and raga', 'In the app this opens the raga chooser.');
+
+/* ======== panel drawings (stand-ins for the real views) ======== */
+const SW = ['S', 'r', 'R', 'g', 'G', 'm', "M'", 'P', 'd', 'D', 'n', 'N'];
+const FULL = ['Sa', 're', 'Re', 'ga', 'Ga', 'ma', "Ma′", 'Pa', 'dha', 'Dha', 'ni', 'Ni'];
+const HUE = i => `hsl(${(i * 30 + 170) % 360} 62% 62%)`;  // one colour per swara, the same everywhere
+const YAMAN = [0, 2, 4, 6, 7, 9, 11];
+function fit(c) { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); const w = Math.max(1, r.width * d | 0), h = Math.max(1, r.height * d | 0); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return d; }
+let T = 0, cur12 = 7, needle = { x: 0 }, phrase = [7, 9, 11, 12, 11, 9, 7, 6, 4, 2, 0, 2, 4, 6, 7];
+const note = () => phrase[Math.floor(T / 0.7) % phrase.length];
+const DRAW = {
+  spec(g, w, h, d, still) {
+    g.fillStyle = '#08080e'; g.fillRect(0, 0, w, h);
+    const cols = 160;
+
+    for (let i = 0; i < cols; i++) {
+      const t = T - (cols - i) * 0.05, n = phrase[Math.floor(Math.max(0, t) / 0.7) % phrase.length], f0 = 0.17 + n * 0.012;
+      for (let k = 1; k <= 6; k++) { const y = h - (f0 * k) * h * 0.95; if (y < 0) break; g.fillStyle = HUE(n % 12); g.globalAlpha = 0.95 / k ** 0.7; g.fillRect(i * w / cols, y - 2 * d, w / cols + 1, 4 * d); }
+    }
+    g.globalAlpha = 1;
+  },
+  now(g, w, h, d) {
+    g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
+    const n = note() % 12; g.fillStyle = HUE(n); g.font = `600 ${Math.min(w, h) * 0.38}px Jost`; g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.fillText(FULL[n], w / 2, h * 0.4);
+    const y = h * 0.78, x0 = w * 0.12, x1 = w * 0.88; g.strokeStyle = '#2c2c42'; g.lineWidth = 2 * d; g.beginPath(); g.moveTo(x0, y); g.lineTo(x1, y); g.stroke();
+    g.strokeStyle = '#6c6c86'; g.beginPath(); g.moveTo(w / 2, y - 10 * d); g.lineTo(w / 2, y + 10 * d); g.stroke();
+    const x = w / 2 + needle.x * (x1 - x0) / 2; g.fillStyle = '#47d1c3'; g.beginPath(); g.roundRect(x - 3 * d, y - 14 * d, 6 * d, 28 * d, 3 * d); g.fill();
+    g.fillStyle = '#a3a3bb'; g.font = `${13 * d}px Jost`; g.fillText(`${needle.x > 0 ? '+' : ''}${Math.round(needle.x * 50)}¢`, w / 2, y + 30 * d);
+  },
+  wheel(g, w, h, d) {
+    g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
+    const cx = w / 2, cy = h / 2, R = Math.min(w, h) * 0.38, n = note() % 12;
+    g.strokeStyle = '#20202f'; g.lineWidth = d; g.beginPath(); g.arc(cx, cy, R, 0, 7); g.stroke();
+    const pts = [n, (n + 4) % 12, (n + 7) % 12].filter(x => YAMAN.includes(x));
+    g.strokeStyle = HUE(n); g.globalAlpha = 0.5; g.lineWidth = 2 * d; g.beginPath(); pts.forEach((p, i) => { const a = p / 12 * Math.PI * 2 - Math.PI / 2; g[i ? 'lineTo' : 'moveTo'](cx + Math.cos(a) * R, cy + Math.sin(a) * R); }); g.closePath(); g.stroke(); g.globalAlpha = 1;
+    for (let i = 0; i < 12; i++) {
+      const a = i / 12 * Math.PI * 2 - Math.PI / 2, x = cx + Math.cos(a) * R, y = cy + Math.sin(a) * R, inR = YAMAN.includes(i), lit = pts.includes(i);
+      g.fillStyle = lit ? HUE(i) : inR ? '#20202f' : '#0e0e18'; g.strokeStyle = inR ? '#2c2c42' : '#1a1a26'; g.lineWidth = d;
+      g.beginPath(); g.arc(x, y, (lit ? 15 : 12) * d, 0, 7); g.fill(); g.stroke();
+      g.fillStyle = lit ? '#07070d' : inR ? '#a3a3bb' : '#3a3a50'; g.font = `500 ${12 * d}px Jost`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(SW[i], x, y);
+    }
+  },
+  raga(g, w, h, d) {
+    g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
+    const frets = 13, strings = 6, L = 30 * d, Rr = w - 16 * d, Tt = 20 * d, B = h - 24 * d, fx = i => L + (Rr - L) * i / (frets - 1), sy = s => Tt + (B - Tt) * s / (strings - 1);
+    g.strokeStyle = '#2c2c42'; g.lineWidth = d; for (let i = 0; i < frets; i++) { g.beginPath(); g.moveTo(fx(i), Tt); g.lineTo(fx(i), B); g.stroke(); }
+    for (let s = 0; s < strings; s++) { g.strokeStyle = '#3a3a50'; g.lineWidth = (1 + s * 0.3) * d; g.beginPath(); g.moveTo(L, sy(s)); g.lineTo(Rr, sy(s)); g.stroke(); }
+    const open = [4, 11, 7, 2, 9, 4], sa = 2, n = note() % 12;
+    for (let s = 0; s < strings; s++) for (let f = 0; f < frets; f++) {
+      const iv = ((open[s] + f - sa) % 12 + 12) % 12; if (!YAMAN.includes(iv)) continue;
+      const x = f ? (fx(f - 1) + fx(f)) / 2 : L - 14 * d, y = sy(s), lit = iv === n;
+      g.fillStyle = lit ? HUE(iv) : '#191929'; g.strokeStyle = HUE(iv); g.globalAlpha = lit ? 1 : 0.7; g.lineWidth = d;
+      g.beginPath(); g.arc(x, y, (lit ? 11 : 9) * d, 0, 7); g.fill(); g.stroke(); g.globalAlpha = 1;
+      g.fillStyle = lit ? '#07070d' : '#a3a3bb'; g.font = `500 ${10 * d}px Jost`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(SW[iv], x, y);
+    }
+  },
+  track(g, w, h, d) {
+    g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
+    const k = Math.floor(T / 0.7), N = 16;
+    for (let i = 0; i < N; i++) { const n = phrase[(k - N + 1 + i + phrase.length * 9) % phrase.length], x = 16 * d + i * (w - 32 * d) / N, y = h - 20 * d - n / 12 * (h - 40 * d); g.fillStyle = HUE(n % 12); g.globalAlpha = i === N - 1 ? 1 : 0.6; g.beginPath(); g.roundRect(x, y - 5 * d, (w - 32 * d) / N - 4 * d, 10 * d, 4 * d); g.fill(); }
+    g.globalAlpha = 1;
+  },
+  pattern(g, w, h, d) {
+    g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
+    const lanes = ['kick', 'snare', 'hi-hat', 'ride', 'tom 1', 'tom 2', 'floor', 'china'], steps = 32, L = 64 * d, lh = (h - 16 * d) / lanes.length, cw = (w - L - 12 * d) / steps, beat = Math.floor(T * 6) % steps;
+    lanes.forEach((ln, r) => {
+      g.fillStyle = '#6c6c86'; g.font = `${12 * d}px Jost`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(ln, 10 * d, 8 * d + lh * (r + 0.5));
+      for (let s = 0; s < steps; s++) { const hit = [s % 7 === 0, s % 8 === 4, s % 2 === 0, s % 5 === 0, s % 11 === 3, s % 13 === 6, s % 9 === 8, s % 16 === 15][r]; g.fillStyle = hit ? `hsl(${r * 40 + 10} 60% ${s === beat ? 72 : 52}%)` : '#151524'; g.beginPath(); g.roundRect(L + s * cw + 1, 8 * d + r * lh + 3 * d, cw - 3 * d, lh - 6 * d, 3 * d); g.fill(); }
+    });
+    g.fillStyle = '#47d1c3'; g.fillRect(L + beat * cw, 4 * d, 2 * d, h - 8 * d);
+  },
+  over(g, w, h, d) {
+    g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
+    const n = note() % 12; for (let k = 1; k <= 10; k++) { const bh = (h - 30 * d) * (0.95 / k ** 0.8) * (0.85 + 0.15 * Math.sin(T * 3 + k)), x = 14 * d + (k - 1) * (w - 28 * d) / 10; g.fillStyle = HUE(n); g.globalAlpha = 1 - k * 0.07; g.beginPath(); g.roundRect(x, h - 18 * d - bh, (w - 28 * d) / 10 - 6 * d, bh, 3 * d); g.fill(); }
+    g.globalAlpha = 1;
+  },
+  shape(g, w, h, d) {
+    g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
+    const rows = ['vocals', 'guitar', 'bass', 'drums', 'other'], rh = (h - 12 * d) / rows.length, L = 64 * d;
+    rows.forEach((r, i) => {
+      g.fillStyle = '#6c6c86'; g.font = `${12 * d}px Jost`; g.textAlign = 'left'; g.textBaseline = 'middle'; g.fillText(r, 10 * d, 6 * d + rh * (i + 0.5));
+      g.fillStyle = '#151524'; g.fillRect(L, 6 * d + i * rh + 2 * d, w - L - 10 * d, rh - 4 * d);
+      for (let x = 0; x < 40; x++) { const n = (x * 7 + i * 5) % 12; if (!YAMAN.includes(n) || (x + i) % 3 === 0) continue; g.fillStyle = HUE(n); g.globalAlpha = 0.75; g.fillRect(L + x * (w - L - 10 * d) / 40, 6 * d + i * rh + 2 * d + (rh - 4 * d) * (1 - n / 12) - 2 * d, (w - L - 10 * d) / 40 - 2 * d, 4 * d); }
+      g.globalAlpha = 1;
+    });
+    const px = L + ((T * 0.03) % 1) * (w - L - 10 * d); g.fillStyle = '#47d1c3'; g.fillRect(px, 4 * d, 2 * d, h - 8 * d);
+  },
+  noticed(g, w, h, d, still) {
+    g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
+    const lines = ['You rest on Pa before Ma\u2032, as Yaman likes.', 'Your Ga sits 8\u00a2 above pure.', 'A 7 against 4 feel came back three times.'];
+    g.textAlign = 'left'; g.textBaseline = 'top'; g.font = `${(still ? 9 : 14) * d}px Jost`;
+    lines.forEach((t, i) => { g.fillStyle = i ? '#a3a3bb' : '#e6e6f0'; g.fillText(t, 14 * d, 14 * d + i * (still ? 14 : 26) * d, w - 28 * d); });
+  },
+};
+
+/* draw only screens that are on, and only while on screen */
+let lastNote = -1;
+function frame(t) {
+  T = t / 1000 + 12;
+  const n = note(); if (n !== lastNote) { lastNote = n; const target = (Math.random() - 0.5) * 0.5; spring(needle.x, target, v => needle.x = v, { k: 260, c: 22 }); }
+  $('lvl').style.width = on ? (55 + 25 * Math.sin(T * 5) + 10 * Math.sin(T * 13)) + '%' : '0%';
+  if (curTab === 'dash') for (const id in els) {
+    const c = els[id].querySelector('canvas'), r = c.getBoundingClientRect();
+    if (r.bottom < 0 || r.top > innerHeight) continue;
+    const d = fit(c); DRAW[id](c.getContext('2d'), c.width, c.height, d);
+  }
+  requestAnimationFrame(frame);
+}
+
+render();
+document.fonts && document.fonts.ready.then(() => {});
+requestAnimationFrame(frame);
+}
+</script>
+</body>
+</html>
