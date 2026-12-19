@@ -254,3 +254,118 @@ export function voicing(ch, sa) {
   const top = sa + ch.root + 12;
   return [bass, ...up.sort((a, b) => a - b), top];
 }
+
+// ---------- shapes: where to put the fingers, and how they move ----------
+// A guitar shape: frets[s] for each string from the lowest (null = not played).
+// pcs: the chord's notes as MIDI pitch classes, rootPc its root, open: the
+// open strings' MIDI notes. Every playable shape within maxFret, best first.
+export function guitarShapes(pcs, rootPc, open, maxFret = 15) {
+  const out = [], seen = new Set();
+  const ok = (s, f) => pcs.includes((open[s] + f) % 12);
+  for (let base = 0; base <= maxFret - 3; base++) {
+    // each string: one fret inside [base, base+3], or open when near the nut, or silent
+    const opts = open.map((_, s) => {
+      const o = [null];
+      if (base <= 2 && ok(s, 0)) o.push(0);
+      for (let f = Math.max(1, base); f <= Math.min(maxFret, base + 3); f++) if (ok(s, f)) o.push(f);
+      return o;
+    });
+    const pick = new Array(open.length);
+    const walk = s => {
+      if (s === open.length) { consider(pick.slice()); return; }
+      for (const f of opts[s]) { pick[s] = f; walk(s + 1); }
+    };
+    const consider = frets => {
+      const on = frets.map((f, s) => (f == null ? -1 : s)).filter(s => s >= 0);
+      if (on.length < 3) return;
+      // silent strings only below the shape, never in its middle
+      if (on[on.length - 1] - on[0] + 1 !== on.length) return;
+      // the lowest sounding note is the root
+      if ((open[on[0]] + frets[on[0]]) % 12 !== rootPc) return;
+      const have = new Set(on.map(s => (open[s] + frets[s]) % 12));
+      if (!pcs.every(p => have.has(p))) return;
+      const fretted = on.map(s => frets[s]).filter(f => f > 0);
+      const lo = fretted.length ? Math.min(...fretted) : 0, hi = fretted.length ? Math.max(...fretted) : 0;
+      if (hi - lo > 3) return;
+      // fingers: a barre at the lowest fret counts as one
+      const atLo = fretted.filter(f => f === lo).length;
+      const fingers = fretted.length - (atLo > 1 ? atLo - 1 : 0);
+      if (fingers > 4) return;
+      const key = frets.join(',');
+      if (seen.has(key)) return;
+      seen.add(key);
+      const score = on.length * 2 - (hi - lo) - (fingers > 3 ? 1 : 0) + (lo === 0 && fretted.length ? 0.5 : 0) - (atLo > 1 ? 0.5 : 0);
+      out.push({ frets, on: on.length, lo, hi, fingers, barre: atLo > 1 ? lo : null, score, at: fretted.length ? (lo + hi) / 2 : 0 });
+    };
+    walk(0);
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+
+// How far the hand moves from shape a to shape b: fret changes on strings
+// both play, plus strings that start or stop, plus the jump of the whole hand.
+export function shapeMove(a, b) {
+  let d = 0;
+  for (let s = 0; s < a.frets.length; s++) {
+    const x = a.frets[s], y = b.frets[s];
+    if (x == null && y == null) continue;
+    if (x == null || y == null) d += 1.5;
+    else d += Math.abs(x - y);
+  }
+  return d + 1.5 * Math.abs(a.at - b.at);
+}
+
+// The best shape near a place on the neck (0 = open position).
+export function shapeNear(shapes, at) {
+  let best = null, bs = -Infinity;
+  for (const s of shapes) { const v = s.score - 0.8 * Math.abs(s.at - at); if (v > bs) { bs = v; best = s; } }
+  return best;
+}
+// The shape for the next chord that keeps the hand closest to `from`.
+export function shapeLinked(shapes, from) {
+  let best = null, bs = Infinity;
+  for (const s of shapes) { const v = shapeMove(from, s) - 0.6 * s.score; if (v < bs) { bs = v; best = s; } }
+  return best;
+}
+
+// Per string, what each finger does going from shape a to shape b.
+export function stringMoves(a, b, open) {
+  return a.frets.map((x, s) => {
+    const y = b.frets[s];
+    if (x == null && y == null) return null;
+    if (x == null) return { s, to: y, kind: 'starts' };
+    if (y == null) return { s, from: x, kind: 'stops' };
+    const d = (open[s] + y) - (open[s] + x);
+    return { s, from: x, to: y, d, kind: d === 0 ? 'stays' : Math.abs(d) <= 2 ? 'steps' : 'jumps' };
+  });
+}
+
+// Keyboard: a close voicing (three notes inside an octave) for chord tones
+// (swara indices) around Sa, and the voicing of the next chord that moves
+// the fingers least, with each note's move.
+export function keyVoicings(tones, sa) {
+  const out = [];
+  for (let inv = 0; inv < 3; inv++) {
+    const order = [...tones.slice(inv), ...tones.slice(0, inv)];
+    for (let start = sa - 12; start < sa + 12; start++) {
+      if (((start - sa) % 12 + 12) % 12 !== order[0]) continue;
+      const v = [start];
+      for (let k = 1; k < order.length; k++) { let n = v[k - 1] + 1; while (((n - sa) % 12 + 12) % 12 !== order[k]) n++; v.push(n); }
+      if (v[v.length - 1] - v[0] < 12 && v[0] >= sa - 7 && v[v.length - 1] <= sa + 19) out.push(v);
+    }
+  }
+  return out;
+}
+export function keyLinked(from, tones, sa) {
+  let best = null, bd = Infinity;
+  for (const v of keyVoicings(tones, sa)) {
+    const d = v.reduce((t, n, k) => t + Math.abs(n - from[k]), 0);
+    if (d < bd) { bd = d; best = v; }
+  }
+  return best;
+}
+export function keyStart(ch, sa) {
+  // root position with the root on or just above Sa
+  return keyVoicings(ch.tones, sa).find(v => ((v[0] - sa) % 12 + 12) % 12 === ch.root && v[0] >= sa) || keyVoicings(ch.tones, sa)[0];
+}
+export const keyMoves = (a, b) => a.map((n, k) => ({ from: n, to: b[k], d: b[k] - n }));

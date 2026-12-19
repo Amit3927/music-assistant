@@ -86,3 +86,28 @@ console.log('chordflow ok');
   assert.deepEqual(tc(bil).map(c => cn(c, 3).western), ['Eb', 'Fm', 'Gm', 'Ab', 'Bb', 'Cm', 'Ddim']);
   console.log('spelling ok');
 }
+// shapes on the neck: the open C and G shapes are found; moves are small
+{
+  const m = await import('../web/js/chordflow-model.js');
+  const E = [40, 45, 50, 55, 59, 64];
+  const C = m.guitarShapes([0, 4, 7], 0, E);
+  assert.ok(C.some(s => s.frets.join(',') === ',3,2,0,1,0'), 'open C');
+  const G = m.guitarShapes([7, 11, 2], 7, E);
+  assert.ok(G.some(s => s.frets.join(',') === '3,2,0,0,0,3') || G.some(s => s.frets.join(',') === '3,2,0,0,3,3'), 'open G');
+  for (const s of C) { const on = s.frets.filter(f => f != null).length; assert.ok(on >= 3 && s.hi - s.lo <= 3 && s.fingers <= 4); }
+  const c0 = m.shapeNear(C, 0);
+  assert.ok(c0.at <= 3);
+  const F = m.guitarShapes([5, 9, 0], 5, E);
+  const f1 = m.shapeLinked(F, c0);
+  assert.ok(m.shapeMove(c0, f1) < 12, 'C to F stays near');
+  const mv = m.stringMoves(c0, f1, E);
+  assert.equal(mv.length, 6);
+  // keyboard: C (Sa=C, 48) to F, the nearest voicing keeps C and moves the others up a step or two
+  const ch = m.thaatChords([0, 2, 4, 5, 7, 9, 11]);
+  const k0 = m.keyStart(ch[0], 48);
+  assert.deepEqual(k0, [48, 52, 55]);
+  const k1 = m.keyLinked(k0, ch[3].tones, 48);
+  assert.deepEqual(k1, [48, 53, 57]);
+  assert.deepEqual(m.keyMoves(k0, k1).map(x => x.d), [0, 1, 2]);
+  console.log('shapes ok');
+}

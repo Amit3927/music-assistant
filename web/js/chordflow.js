@@ -10,7 +10,10 @@ import { RASAS, RASA } from './map/glossary.js';
 import {
   THAATS, MODE_OF, COLOURS, thaatChords, chordNames, chordLabel, nextMoves, tension, rasaOf,
   relatives, compareThaats, PATHS, heardMatches, voicing, shared, leans, swaraName,
+  guitarShapes, shapeNear, shapeLinked, stringMoves, keyStart, keyLinked, keyMoves,
 } from './chordflow-model.js';
+import { TUNINGS } from './fretboard.js';
+const REGIONS = { open: 1.5, middle: 6, high: 10 };
 
 const $ = (sel, root) => root.querySelector(sel);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -30,6 +33,10 @@ export class ChordFlow {
     this.sound = localStorage.getItem('chordflow.sound') || 'strum';
     this.pace = +(localStorage.getItem('chordflow.pace') || 2.5);
     this.tapAdds = localStorage.getItem('chordflow.tapAdds') !== '0';
+    this.neck = localStorage.getItem('chordflow.neck') || 'shape';      // 'shape' | 'places'
+    this.region = localStorage.getItem('chordflow.region') || 'open';
+    if (!REGIONS[this.region]) this.region = 'open';
+    this.selK = null;           // which step of the loop is selected, when a chip was tapped
     this.loop = load('chordflow.loop', [0, 3, 4, 0]);
     this.saved = load('chordflow.saved', []);
     this.rasaFix = load('chordflow.rasa', {});
@@ -77,6 +84,8 @@ export class ChordFlow {
         <div class="seg cf-names" title="how chords are named">${Object.entries(NAME_STYLES).map(([k, v]) => `<button data-v="${k}">${v}</button>`).join('')}</div>
         <div class="seg cf-sound" title="how the app sounds a chord"><button data-v="strum">strum</button><button data-v="keys">keys</button></div>
         <label title="tapping a chord also adds it to your loop"><input type="checkbox" class="cf-tapadds"> tap adds to loop</label>
+        <div class="seg cf-neck" title="the neck and keyboard below: one playable shape and how it moves to the next chord, or every place the chord's notes live"><button data-v="shape">shapes and moves</button><button data-v="places">every place</button></div>
+        <div class="seg cf-region" title="where on the neck the shapes sit"><button data-v="open">open</button><button data-v="middle">middle</button><button data-v="high">high</button></div>
         <span class="muted cf-where"></span>
       </div>
       <div class="cf-main">
@@ -102,7 +111,8 @@ export class ChordFlow {
       <div class="cf-arc"></div>
       <div class="cf-hints"></div>
       <div class="cf-paths"></div>
-      <div class="cf-lens"></div>`;
+      <div class="cf-lens"></div>
+      <div class="cf-shapecap"></div>`;
     this.c = $('.cf-ring', this.root);
     new ResizeObserver(() => (this.dirty = true)).observe(this.c);
     this.c.addEventListener('pointerdown', e => { const i = this.hit(e); if (i != null) this.tap(i, 'tap'); });
@@ -112,6 +122,8 @@ export class ChordFlow {
     sel.onchange = () => this.setThaat(sel.value);
     $('.cf-names', this.root).onclick = e => { if (!e.target.dataset.v) return; this.style = e.target.dataset.v; localStorage.setItem('chordflow.names', this.style); this.refresh(); };
     $('.cf-sound', this.root).onclick = e => { if (!e.target.dataset.v) return; this.sound = e.target.dataset.v; localStorage.setItem('chordflow.sound', this.sound); this.syncControls(); };
+    $('.cf-neck', this.root).onclick = e => { if (!e.target.dataset.v) return; this.neck = e.target.dataset.v; localStorage.setItem('chordflow.neck', this.neck); this.refresh(); };
+    $('.cf-region', this.root).onclick = e => { if (!e.target.dataset.v) return; this.region = e.target.dataset.v; localStorage.setItem('chordflow.region', this.region); this.refresh(); };
     const ta = $('.cf-tapadds', this.root); ta.onchange = () => { this.tapAdds = ta.checked; localStorage.setItem('chordflow.tapAdds', ta.checked ? '1' : '0'); };
     const pace = $('.cf-pace', this.root); pace.oninput = () => { this.pace = +pace.value; localStorage.setItem('chordflow.pace', this.pace); this.syncControls(); };
     $('.cf-play', this.root).onclick = () => this.togglePlay();
@@ -122,7 +134,7 @@ export class ChordFlow {
     $('.cf-save', this.root).onclick = () => this.saveLoop();
     $('.cf-saved', this.root).onchange = e => { const s = this.saved[+e.target.value]; e.target.value = ''; if (s) { this.stop(); this.loop = [...s.seq]; if (s.thaat) this.setThaat(s.thaat, false); this.changed(); } };
     $('.cf-map', this.root).onclick = () => this.toMap();
-    $('.cf-chips', this.root).onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = +b.dataset.k; if (e.target.closest('.x')) { this.stop(); this.loop.splice(k, 1); this.changed(); } else { this.sel = this.loop[k]; this.playChord(this.loop[k]); this.flash(this.loop[k]); this.refresh(); } };
+    $('.cf-chips', this.root).onclick = e => { const b = e.target.closest('[data-k]'); if (!b) return; const k = +b.dataset.k; if (e.target.closest('.x')) { this.stop(); this.loop.splice(k, 1); this.changed(); } else { this.sel = this.loop[k]; this.selK = k; this.playChord(this.loop[k]); this.flash(this.loop[k]); this.refresh(); } };
     $('.cf-hints', this.root).onclick = e => { const b = e.target.closest('[data-i]'); if (b) this.add(+b.dataset.i, true); };
     $('.cf-paths', this.root).onclick = e => {
       const b = e.target.closest('[data-p]'); if (!b) return;
@@ -153,7 +165,8 @@ export class ChordFlow {
 
   syncControls() {
     const on = (sel, v) => this.root.querySelectorAll(`${sel} button`).forEach(b => b.classList.toggle('on', b.dataset.v === v));
-    on('.cf-names', this.style); on('.cf-sound', this.sound);
+    on('.cf-names', this.style); on('.cf-sound', this.sound); on('.cf-neck', this.neck); on('.cf-region', this.region);
+    $('.cf-region', this.root).classList.toggle('hidden', this.neck !== 'shape');
     $('.cf-thaat', this.root).value = this.thaatPick;
     $('.cf-tapadds', this.root).checked = this.tapAdds;
     $('.cf-pace', this.root).value = this.pace;
@@ -173,13 +186,13 @@ export class ChordFlow {
   refresh() {
     if (!this.c) return;
     this.p.dirty = true;
-    this.syncControls(); this.renderChips(); this.renderSide(); this.renderArc(); this.renderHints(); this.renderPaths(); this.renderLens();
+    this.syncControls(); this.renderChips(); this.renderSide(); this.renderArc(); this.renderHints(); this.renderPaths(); this.renderLens(); this.pushShape();
     this.dirty = true;
   }
 
   // ---------- hearing and adding ----------
   tap(i, how) {
-    this.sel = i;
+    this.sel = i; this.selK = null;
     this.playChord(i);
     this.flash(i);
     if (this.ear) { this.earAnswer(i); return; }
@@ -191,6 +204,7 @@ export class ChordFlow {
     if (sound) { this.playChord(i); this.flash(i); }
     this.sel = i;
     this.loop.push(i);
+    this.selK = this.loop.length - 1;
     if (this.loop.length > 32) this.loop.shift();
     this.changed();
   }
@@ -218,7 +232,7 @@ export class ChordFlow {
       this.at = (this.at + 1) % this.loop.length;
       const i = this.loop[this.at];
       this.playChord(i); this.flash(i);
-      this.renderChips(); this.renderSide();
+      this.renderChips(); this.renderSide(); this.pushShape();
       this.timer = setTimeout(step, this.pace * 1000);
     };
     clearTimeout(this.timer);
@@ -235,7 +249,7 @@ export class ChordFlow {
     this.lightCurrent();
     this.refresh();
   }
-  lightCurrent() { if (this.at >= 0 && this.loop.length) this.p.lightChord(this.chords()[this.loop[this.at]]); }
+  lightCurrent() { if (this.at >= 0 && this.loop.length) this.p.lightChord(this.chords()[this.loop[this.at]]); this.pushShape(); }
   leadHit(i, how) {
     const want = this.loop[this.at];
     this.leadTries++;
@@ -375,6 +389,80 @@ export class ChordFlow {
     } catch { /* the raga link is a nicety */ }
     this.heardText = 'kept on your knowledge map, linked to its thaat';
     this.renderStatus();
+  }
+
+  // ---------- shapes on the neck and keys ----------
+  // which chord is shown, and which one comes after it
+  pair() {
+    const L = this.loop;
+    if ((this.playing || this.leading) && this.at >= 0 && L.length) return { k: this.at, cur: L[this.at], next: L[(this.at + 1) % L.length] };
+    if (this.selK != null && this.selK < L.length && L[this.selK] === this.sel) return { k: this.selK, cur: L[this.selK], next: L[(this.selK + 1) % L.length] };
+    const cur = this.sel ?? (L.length ? L[L.length - 1] : 0);
+    if (this.sel == null && L.length) return { k: L.length - 1, cur, next: L[0] };
+    return { k: null, cur, next: nextMoves(this.chords(), cur)[0].to };
+  }
+  shapesFor(i) {
+    const ch = this.chords()[i], sa = state.saPc, open = TUNINGS[this.p.tuning()];
+    const key = `${this.thaatName()}|${sa}|${this.p.tuning()}|${i}`;
+    this.shapeCache = this.shapeCache || new Map();
+    if (!this.shapeCache.has(key)) this.shapeCache.set(key, guitarShapes(ch.tones.map(t => (t + sa) % 12), (ch.root + sa) % 12, open, 15));
+    return this.shapeCache.get(key);
+  }
+  // shapes for the whole loop, each linked to the one before so the hand moves least
+  loopShapes() {
+    const at = REGIONS[this.region], saM = this.p.saMidi(), ch = this.chords();
+    const g = [], k = [];
+    this.loop.forEach((i, n) => {
+      const all = this.shapesFor(i);
+      g.push(n === 0 || !g[n - 1] ? shapeNear(all, at) : shapeLinked(all, g[n - 1]) || shapeNear(all, at));
+      k.push(n === 0 ? keyStart(ch[i], saM) : keyLinked(k[n - 1], ch[i].tones, saM));
+    });
+    return { g, k };
+  }
+  pushShape() {
+    if (this.neck !== 'shape' || this.ear) { this.p.showShape(null); this.renderShapeCap(null); return; }
+    const ch = this.chords(), saM = this.p.saMidi(), open = TUNINGS[this.p.tuning()];
+    const { k, cur, next } = this.pair();
+    let gC, gN, kC, kN;
+    if (k != null && this.loop.length) {
+      const L = this.loopShapes(), kn = (k + 1) % this.loop.length;
+      gC = L.g[k]; kC = L.k[k];
+      gN = this.loop.length > 1 ? L.g[kn] : null; kN = this.loop.length > 1 ? L.k[kn] : null;
+      if (this.loop.length > 1 && kn === 0) { gN = shapeLinked(this.shapesFor(next), gC) || gN; kN = keyLinked(kC, ch[next].tones, saM); }
+    } else {
+      gC = shapeNear(this.shapesFor(cur), REGIONS[this.region]); kC = keyStart(ch[cur], saM);
+      gN = gC && shapeLinked(this.shapesFor(next), gC); kN = keyLinked(kC, ch[next].tones, saM);
+    }
+    const info = {
+      cur: ch[cur], next: ch[next], g: gC, gNext: gN, k: kC, kNext: kN,
+      gMoves: gC && gN ? stringMoves(gC, gN, open) : null, kMoves: kC && kN ? keyMoves(kC, kN) : null,
+      fill: FILL[ch[cur].colour], fillNext: FILL[ch[next].colour],
+    };
+    this.p.showShape(info);
+    this.renderShapeCap(info);
+  }
+  renderShapeCap(info) {
+    const el = $('.cf-shapecap', this.root);
+    if (!info) { el.innerHTML = this.neck === 'places' ? '<span class="muted">Below: every place the chord\'s notes live on the neck and keys.</span>' : ''; return; }
+    const nm = c => this.label(c, this.style === 'all' ? 'swara' : this.style);
+    const gm = (info.gMoves || []).filter(Boolean);
+    const count = kind => gm.filter(m => m.kind === kind).length;
+    const parts = [];
+    const fing = (n, one, many) => `${n} finger${n > 1 ? 's' : ''} ${n > 1 ? many : one}`;
+    if (gm.length) {
+      if (count('stays')) parts.push(fing(count('stays'), 'stays', 'stay'));
+      if (count('steps')) parts.push(fing(count('steps'), 'moves a fret or two', 'move a fret or two'));
+      if (count('jumps')) parts.push(fing(count('jumps'), 'jumps', 'jump'));
+      const io = count('starts') + count('stops');
+      if (io) parts.push(`${io} string${io > 1 ? 's' : ''} ${io > 1 ? 'join or drop out' : 'joins or drops out'}`);
+    }
+    const km = info.kMoves || [];
+    const kStay = km.filter(m => m.d === 0).length, kHalf = km.filter(m => Math.abs(m.d) === 1).length;
+    const g = info.g;
+    el.innerHTML = `<span class="cf-lbl">On the neck and keys</span> <b style="color:${info.fill}">${esc(nm(info.cur))}</b> <span class="muted">(filled${g ? `, around fret ${g.lo || 'open'}` : ''})</span> → <b style="color:${info.fillNext}">${esc(nm(info.next))}</b> <span class="muted">(rings)</span>` +
+      (parts.length ? ` · guitar: ${parts.join(', ')}` : '') +
+      (km.length ? ` · keys: ${kStay ? `${kStay} note${kStay > 1 ? 's' : ''} held` : 'no note held'}${kHalf ? `, ${kHalf} note${kHalf > 1 ? 's slide' : ' slides'} a half step` : ''}` : '') +
+      (!g ? ' · <span class="muted">no playable shape for this chord in this tuning; showing every place</span>' : '');
   }
 
   // ---------- the text parts ----------
