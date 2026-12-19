@@ -2,6 +2,14 @@
 
 Update with `.\.venv\Scripts\python.exe -m app.update` (see README, "Updating to a new build"). Your `data\` folder is never touched.
 
+## Build 29 (2026-12-19): guitar map, zoom in and see why
+- A seek bar over the whole song: drag its window to scroll, drag the window's edges to zoom, or pick 10 s, 30 s, 1 min or whole. It follows the song while it plays.
+- Chords you can read: only held chords get a name; quick passing chords hide behind a switch. Every change says what it does: → away, → pull, ✓ resolves home.
+- Connections: a line runs through each phrase with every step named (step, skip, a fifth, octave). Filled notes belong to the chord under them, outlined notes lean outside it, and each chord's own notes are tinted behind it.
+- **What's happening** at the playhead: part, chord and its job, the note (fret, role, inside the chord or not), which phrase and which play of it, the tension, in one sentence.
+- **The story** of the stretch you're looking at: every chord change, phrase start and landing on Sa. Click one to go there.
+- Cleaner from real stems: blips, very quiet notes and strays far from the playing are dropped; chords are voted over about 4 s; a phrase played again with a note or two changed now counts as the same phrase.
+
 ## Build 28 (2026-12-19): guitar map
 - A new screen, **Guitar map**, on the "Study a song" layout (or add it from **+ Screens**). Open a song and it maps the guitar stem over the whole song in one picture.
 - Every note on a swara ladder (swaras, Western or both), Sa rows lit as home, ◆ where a phrase lands on Sa.

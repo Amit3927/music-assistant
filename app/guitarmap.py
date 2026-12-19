@@ -19,10 +19,11 @@ import numpy as np
 
 from .pattern import notes_of, read_track
 
-VERSION = 1
+VERSION = 2
 GAP = 0.45            # seconds of quiet that ends a phrase
 MAX_PHRASE = 12       # notes; a longer run is split
 CHORD_WIN = 0.75      # seconds per chord reading
+HELD = 1.4            # a chord shorter than this is a passing chord
 PART_WIN = 4.0        # seconds per window when finding parts
 
 # how hard each step from Sa leans away from rest (0 = Sa, 7 = Pa)
@@ -71,21 +72,26 @@ def _shape(notes: list, idx: list[int]) -> tuple:
     return tuple(s)
 
 
+def _edits(a: tuple, b: tuple) -> int:
+    """Notes added, dropped or changed to turn one phrase into the other."""
+    prev = list(range(len(b) + 1))
+    for i, x in enumerate(a, 1):
+        cur = [i]
+        for j, y in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (x != y)))
+        prev = cur
+    return prev[-1]
+
+
 def _close(a: tuple, b: tuple) -> bool:
-    """Same phrase, allowing one note added, dropped or changed in a longer phrase."""
+    """Same phrase as played again: the same swaras in any octave, allowing about
+    one note in four to be added, dropped or changed (live playing is never exact)."""
     if a == b:
         return True
-    if min(len(a), len(b)) < 4 or abs(len(a) - len(b)) > 1:
+    if min(len(a), len(b)) < 3 or abs(len(a) - len(b)) > 2:
         return False
-    # edit distance <= 1
-    if len(a) == len(b):
-        return sum(x != y for x, y in zip(a, b)) <= 1
-    if len(a) > len(b):
-        a, b = b, a
-    for k in range(len(b)):
-        if b[:k] + b[k + 1:] == a:
-            return True
-    return False
+    fa, fb = tuple(x % 12 for x in a), tuple(x % 12 for x in b)
+    return _edits(fa, fb) <= max(1, round(0.25 * max(len(a), len(b))))
 
 
 def _group(shapes: list[tuple]) -> list[int]:
@@ -117,6 +123,26 @@ def _describe(shape: tuple) -> str:
     if len(shape) >= 3 and shape[0] < max(shape) > shape[-1] and shape.index(max(shape)) not in (0, len(shape) - 1):
         words.append("rises then falls")
     return ", ".join(words)
+
+
+def clean_notes(notes: list) -> list:
+    """Drop what a pitch tracker invents on a real stem: blips, very quiet notes,
+    and stray notes far outside where the playing sits."""
+    notes = [n for n in notes if n["d"] >= 0.07]
+    if len(notes) < 8:
+        return notes
+    loud = np.array([n["loud"] for n in notes])
+    floor = float(np.percentile(loud, 95)) - 30
+    notes = [n for n in notes if n["loud"] >= floor]
+    if len(notes) < 8:
+        return notes
+    s = np.array([n["s"] for n in notes], float)
+    w = np.array([n["d"] for n in notes], float)
+    order = np.argsort(s)
+    cw = np.cumsum(w[order]) / w.sum()
+    lo = s[order][np.searchsorted(cw, 0.03)] - 3
+    hi = s[order][min(len(s) - 1, np.searchsorted(cw, 0.97))] + 3
+    return [n for n in notes if lo <= n["s"] <= hi]
 
 
 def fix_octaves(notes: list) -> None:
@@ -205,11 +231,19 @@ def chords_of(chroma: np.ndarray, sa_pc: int, fps: float, home: tuple) -> list:
         c = np.roll(c / nrm, -sa_pc)    # 0 = Sa
         best = max(TEMPLATES, key=lambda T: float(T[2] @ c))
         score = float(best[2] @ c)
-        raw.append((best[0], best[1]) if score > 0.72 else None)
+        raw.append((best[0], best[1]) if score > 0.62 else None)
     # a reading that differs from both neighbours, which agree, is a blip
     for i in range(1, len(raw) - 1):
         if raw[i] != raw[i - 1] and raw[i - 1] == raw[i + 1]:
             raw[i] = raw[i - 1]
+    # then the chord most readings agree on over about 4 s wins, so melody notes
+    # crossing a held chord don't break it into slivers
+    voted = []
+    for i in range(len(raw)):
+        near = [r for r in raw[max(0, i - 2): i + 3] if r is not None]
+        best = max(set(near), key=near.count) if near else None
+        voted.append(best if best is not None and near.count(best) >= 3 else raw[i])
+    raw = voted
     out = []
     for i, ch in enumerate(raw):
         t = i * win / fps
@@ -217,15 +251,23 @@ def chords_of(chroma: np.ndarray, sa_pc: int, fps: float, home: tuple) -> list:
             out[-1]["d"] = round(t + win / fps - out[-1]["t"], 2)
             continue
         out.append({"key": ch, "t": round(t, 2), "d": round(win / fps, 2)})
-    res = []
-    for c in out:
-        if c["key"] is None:
+    # a short reading is a passing chord; a held chord on both sides of one joins up
+    held = [c for c in out if c["key"] is not None and c["d"] >= HELD]
+    passing = [c for c in out if c["key"] is not None and c["d"] < HELD]
+    joined = []
+    for c in held:
+        if joined and joined[-1]["key"] == c["key"] and c["t"] - (joined[-1]["t"] + joined[-1]["d"]) < 2 * HELD:
+            joined[-1]["d"] = round(c["t"] + c["d"] - joined[-1]["t"], 2)
             continue
+        joined.append(dict(c))
+    res = []
+    for c in joined + [dict(p, passing=True) for p in passing]:
         r, q = c["key"]
         tones = tuple(sorted({r, (r + (3 if q == "m" else 4)) % 12, (r + 7) % 12}))
         job, ten = chord_job(tones, home)
         res.append({"t": c["t"], "d": c["d"], "root": r, "q": q, "tones": list(tones),
-                    "job": job, "tension": round(ten, 2)})
+                    "job": job, "tension": round(ten, 2), "passing": bool(c.get("passing"))})
+    res.sort(key=lambda c: c["t"])
     return res
 
 
@@ -312,7 +354,7 @@ def analyse(track: dict, chroma: np.ndarray | None, sa_pc: int, fps: float) -> d
     notes = [{"t": r[0], "d": r[1], "m": int(round(r[2])), "s": int(round(r[2])) - sa_midi, "loud": r[3]}
              for r in raw]
     fix_octaves(notes)
-    notes = join_repeats(notes)
+    notes = join_repeats(clean_notes(notes))
     groups_idx = _phrases(notes)
     shapes = [_shape(notes, g) for g in groups_idx]
     gid = _group(shapes)
@@ -325,7 +367,7 @@ def analyse(track: dict, chroma: np.ndarray | None, sa_pc: int, fps: float) -> d
         pid = names.get(g, 0)
         a = notes[idx[0]]["t"]
         b = notes[idx[-1]]["t"] + notes[idx[-1]]["d"]
-        occ.append({"p": pid, "t": round(a, 2), "d": round(b - a, 2), "n": [idx[0], idx[-1] + 1],
+        occ.append({"p": pid, "k": sum(1 for o in occ if o["p"] == pid and pid), "t": round(a, 2), "d": round(b - a, 2), "n": [idx[0], idx[-1] + 1],
                     "lands": sh[-1] % 12 == 0})
         for i in idx:
             notes[i]["p"] = pid
@@ -352,14 +394,15 @@ def analyse(track: dict, chroma: np.ndarray | None, sa_pc: int, fps: float) -> d
                            "share": round(sum(n["d"] for n in sel) / tot, 3),
                            "goes": sorted(nxt, key=lambda d: -nxt[d])[:2], "ends": ends})
     chord_parts = {}
-    for c in chords:
+    held = [c for c in chords if not c["passing"]]
+    for c in held:
         key = (c["root"], c["q"])
         e = chord_parts.setdefault(key, {"root": c["root"], "q": c["q"], "tones": c["tones"], "job": c["job"],
                                          "tension": c["tension"], "count": 0, "time": 0.0, "next": {}})
         e["count"] += 1
         e["time"] = round(e["time"] + c["d"], 2)
-    for a, b in zip(chords, chords[1:]):
-        if b["t"] - (a["t"] + a["d"]) < 1.0:
+    for a, b in zip(held, held[1:]):
+        if b["t"] - (a["t"] + a["d"]) < 2 * HELD and (a["root"], a["q"]) != (b["root"], b["q"]):
             nk = f"{b['root']}{b['q']}"
             e = chord_parts[(a["root"], a["q"])]["next"]
             e[nk] = e.get(nk, 0) + 1
