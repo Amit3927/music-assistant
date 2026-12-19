@@ -66,6 +66,14 @@ main{flex:1;overflow:auto;padding:calc(var(--u)*1.5) calc(var(--u)*2) calc(var(-
 .rz{position:absolute;right:0;bottom:0;width:22px;height:22px;cursor:nwse-resize;touch-action:none}
 .rz::after{content:"";position:absolute;right:5px;bottom:5px;width:8px;height:8px;border-right:2px solid var(--line2);border-bottom:2px solid var(--line2);border-radius:0 0 3px 0}
 .p:hover .rz::after{border-color:var(--mute)}
+.sbar{display:flex;align-items:center;gap:8px;height:40px;padding:0 12px;border-top:1px solid var(--line);flex:none}
+.sbar .lay{height:28px;padding:0 12px}
+.sbar .rd{color:var(--soft);font-size:13px;white-space:nowrap;min-width:190px;text-align:right}
+.sbar .tm{color:var(--mute);font-size:13px;white-space:nowrap}
+.sc{flex:1;-webkit-appearance:none;appearance:none;height:14px;border-radius:7px;background:var(--raise);outline-offset:3px}
+.sc::-webkit-slider-thumb{-webkit-appearance:none;width:var(--tw,80px);height:14px;border-radius:7px;background:#3a3a55;cursor:grab}
+.sc::-moz-range-thumb{width:var(--tw,80px);height:14px;border:0;border-radius:7px;background:#3a3a55;cursor:grab}
+.sc:hover::-webkit-slider-thumb{background:#4a4a6a}
 .p.max{position:fixed;inset:72px 16px 16px;z-index:25;box-shadow:0 30px 90px #000e}
 
 /* ---------- tray, sheet, palette ---------- */
@@ -200,7 +208,7 @@ function tick(t) {
 
 /* ======== screens ======== */
 const SCREENS = {
-  spec:   { t: 'Spectrogram', s: 'notes and overtones, last 20 min', w: 8, h: 5, segs: ['notes', 'heat'] },
+  spec:   { t: 'Spectrogram', s: 'notes, Hz and overtones, last 20 min', w: 8, h: 6, segs: ['notes', 'heat'] },
   now:    { t: 'Now', s: 'the swara you are on', w: 4, h: 5 },
   wheel:  { t: 'Swara wheel', s: 'what sounds together', w: 4, h: 6, segs: ['live', 'hold'] },
   raga:   { t: 'Raga map', s: 'Yaman on your neck', w: 8, h: 6, segs: ['fretboard', 'lanes'] },
@@ -211,7 +219,7 @@ const SCREENS = {
   noticed:{ t: 'Noticed', s: 'observations, never grades', w: 4, h: 4 },
 };
 const PRESETS = {
-  'Play':          [['spec', 8, 5], ['now', 4, 5], ['wheel', 4, 6], ['raga', 8, 6]],
+  'Play':          [['spec', 8, 6], ['now', 4, 6], ['wheel', 4, 6], ['raga', 8, 6]],
   'Study a song':  [['shape', 8, 6], ['noticed', 4, 6], ['pattern', 12, 6], ['track', 6, 5], ['spec', 6, 5]],
   'Everything':    Object.entries(SCREENS).map(([k, v]) => [k, v.w, v.h]),
 };
@@ -227,7 +235,8 @@ const ico = { x: '<svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 
 function make(id) {
   const d = SCREENS[id], el = document.createElement('section');
   el.className = 'p'; el.dataset.id = id;
-  el.innerHTML = `<div class="ph" data-h="Drag to move. Double-click to fill the window."><span class="t">${d.t}</span><span class="s">${d.s}</span>${d.segs ? `<div class="seg">${d.segs.map((x, i) => `<button class="${i ? '' : 'on'}">${x}</button>`).join('')}</div>` : ''}<button class="pb mx" aria-label="Fill the window" data-h="Fill the window. Esc to go back.">${ico.max}</button><button class="pb cl" aria-label="Hide ${d.t}" data-h="Hide this screen. Bring it back from Screens.">${ico.x}</button></div><canvas></canvas><div class="rz" data-h="Drag to resize. It snaps to the grid."></div>`;
+  el.innerHTML = `<div class="ph" data-h="Drag to move. Double-click to fill the window."><span class="t">${d.t}</span><span class="s">${d.s}</span>${d.segs ? `<div class="seg">${d.segs.map((x, i) => `<button class="${i ? '' : 'on'}">${x}</button>`).join('')}</div>` : ''}<button class="pb mx" aria-label="Fill the window" data-h="Fill the window. Esc to go back.">${ico.max}</button><button class="pb cl" aria-label="Hide ${d.t}" data-h="Hide this screen. Bring it back from Screens.">${ico.x}</button></div><canvas></canvas>${id === 'spec' ? SBAR : ''}<div class="rz" data-h="Drag to resize. It snaps to the grid."></div>`;
+  if (id === 'spec') wireSpec(el);
   el.querySelector('.cl').onclick = () => remove(id);
   el.querySelector('.mx').onclick = () => maxi(el);
   el.querySelector('.ph').ondblclick = e => { if (!e.target.closest('button')) maxi(el); };
@@ -397,7 +406,7 @@ $('addb').onclick = () => { show('tray'); drawCards(); };
 function drawCards() {
   $('cards').innerHTML = Object.entries(SCREENS).map(([k, d]) => `<button class="card ${els[k] ? 'in' : ''}" data-k="${k}"><canvas data-k="${k}"></canvas><b>${d.t}</b><span>${d.s}</span></button>`).join('');
   $('cards').querySelectorAll('.card').forEach(c => c.onclick = () => { close(); setTimeout(() => add(c.dataset.k), 120); });
-  $('cards').querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(); c.width = r.width * 4; c.height = r.height * 4; DRAW[c.dataset.k](c.getContext('2d'), c.width, c.height, 1.6); });
+  $('cards').querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(); c.width = r.width * 4; c.height = r.height * 4; DRAW[c.dataset.k](c.getContext('2d'), c.width, c.height, 1.6, true); });
 }
 
 const CMDS = () => [
@@ -450,16 +459,72 @@ const YAMAN = [0, 2, 4, 6, 7, 9, 11];
 function fit(c) { const r = c.getBoundingClientRect(), d = Math.min(2, devicePixelRatio || 1); const w = Math.max(1, r.width * d | 0), h = Math.max(1, r.height * d | 0); if (c.width !== w || c.height !== h) { c.width = w; c.height = h; } return d; }
 let T = 0, cur12 = 7, needle = { x: 0 }, phrase = [7, 9, 11, 12, 11, 9, 7, 6, 4, 2, 0, 2, 4, 6, 7];
 const note = () => phrase[Math.floor(T / 0.7) % phrase.length];
+/* spectrogram: note axis, hover readout, and a scroll bar through what you played */
+const SA_HZ = 146.83, WEST = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+const SBAR = `<div class="sbar"><button class="lay on sl" data-h="Follow what you play now. Or double-click the picture.">live</button><input class="sc" type="range" min="0" max="1000" value="1000" aria-label="Move through what you played" data-h="Drag to move back through what you played (up to 20 minutes). The wheel zooms in time."><span class="tm">now</span><span class="rd" data-h="The note and frequency under your pointer">point at the picture</span></div>`;
+const spec = { live: true, end: 0, span: 10, hover: null };
+const hz2y = (f, h) => { const lo = Math.log2(110), hi = Math.log2(1800); return h - (Math.log2(f) - lo) / (hi - lo) * h; };
+const y2hz = (y, h) => { const lo = Math.log2(110), hi = Math.log2(1800); return 2 ** (lo + (1 - y / h) * (hi - lo)); };
+function nameHz(f) {
+  const n = 12 * Math.log2(f / SA_HZ), r = Math.round(n), c = Math.round((n - r) * 100), sw = ((r % 12) + 12) % 12, oct = r < 0 ? '\u0323' : r >= 12 ? '\u0307' : '';
+  const midi = Math.round(69 + 12 * Math.log2(f / 440)), west = WEST[(midi % 12 + 12) % 12] + (Math.floor(midi / 12) - 1);
+  return { sw: FULL[sw] + oct, west, c };
+}
+function wireSpec(el) {
+  const sc = el.querySelector('.sc'), live = el.querySelector('.sl'), cv = el.querySelector('canvas'), rd = el.querySelector('.rd'), tm = el.querySelector('.tm');
+  const setLive = on => { spec.live = on; live.classList.toggle('on', on); if (on) sc.value = 1000; };
+  live.onclick = () => setLive(true);
+  sc.oninput = () => { setLive(false); spec.end = spec.span + (T - spec.span) * sc.value / 1000; if (sc.value >= 999) setLive(true); };
+  cv.ondblclick = () => setLive(true);
+  cv.addEventListener('wheel', e => { e.preventDefault(); spec.span = Math.max(3, Math.min(120, spec.span * (e.deltaY > 0 ? 1.15 : 1 / 1.15))); }, { passive: false });
+  cv.onpointermove = e => { const r = cv.getBoundingClientRect(); spec.hover = { x: e.clientX - r.left, y: e.clientY - r.top, w: r.width, h: r.height }; };
+  cv.onpointerleave = () => { spec.hover = null; rd.textContent = 'point at the picture'; };
+  spec.ui = { sc, rd, tm };
+}
 const DRAW = {
-  spec(g, w, h, d, still) {
+  spec(g, w, h, d, thumb) {
     g.fillStyle = '#08080e'; g.fillRect(0, 0, w, h);
-    const cols = 160;
-
+    const L = 92 * d, pw = w - L, ui = !thumb && spec.ui;
+    if (ui && spec.live) spec.end = T;
+    const end = thumb ? T : spec.end, span = thumb ? 10 : spec.span, t0 = end - span;
+    // note guides: every swara of the raga in three octaves, with Hz
+    g.font = `${11.5 * d}px Jost`; g.textBaseline = 'middle'; g.textAlign = 'left';
+    const guides = [];
+    for (let o = -1; o <= 2; o++) for (const n of YAMAN) { const f = SA_HZ * 2 ** (o + n / 12), y = hz2y(f, h); if (y > 6 * d && y < h - 6 * d) guides.push({ f, n, y }); }
+    const placed = [];
+    for (const pass of [0, 1]) for (const gd of guides) {
+      if (pass === 0) { g.fillStyle = gd.n ? '#14141f' : '#1e2a2a'; g.fillRect(L, gd.y, pw, d); }
+      if (thumb || (pass === 0) !== (gd.n === 0) || placed.some(y => Math.abs(y - gd.y) < 15 * d)) continue;
+      placed.push(gd.y);
+      const nm = nameHz(gd.f);
+      g.fillStyle = gd.n ? '#a3a3bb' : '#47d1c3'; g.fillText(nm.sw, 8 * d, gd.y);
+      g.fillStyle = '#6c6c86'; g.fillText(`${nm.west} \u00b7 ${Math.round(gd.f)} Hz`, 36 * d, gd.y);
+    }
+    // what you played: fundamentals and overtones as solid bars
+    const cols = 200;
     for (let i = 0; i < cols; i++) {
-      const t = T - (cols - i) * 0.05, n = phrase[Math.floor(Math.max(0, t) / 0.7) % phrase.length], f0 = 0.17 + n * 0.012;
-      for (let k = 1; k <= 6; k++) { const y = h - (f0 * k) * h * 0.95; if (y < 0) break; g.fillStyle = HUE(n % 12); g.globalAlpha = 0.95 / k ** 0.7; g.fillRect(i * w / cols, y - 2 * d, w / cols + 1, 4 * d); }
+      const t = t0 + i / cols * span; if (t < 0) continue;
+      const n = phrase[Math.floor(t / 0.7) % phrase.length], f0 = SA_HZ * 2 ** (n / 12) * (1 + 0.004 * Math.sin(t * 9));
+      for (let k = 1; k <= 8; k++) { const y = hz2y(f0 * k, h); if (y < 0) break; g.fillStyle = HUE(n % 12); g.globalAlpha = 0.95 / k ** 0.7; g.fillRect(L + i * pw / cols, y - 2 * d, pw / cols + 1, 4 * d); }
     }
     g.globalAlpha = 1;
+    if (!ui) return;
+    // time ticks
+    g.fillStyle = '#6c6c86'; g.textAlign = 'center'; g.textBaseline = 'bottom';
+    const step = span > 40 ? 10 : span > 15 ? 5 : 1;
+    for (let s = Math.ceil(t0 / step) * step; s <= end; s += step) { const x = L + (s - t0) / span * pw; g.fillRect(x, h - 5 * d, d, 5 * d); if (s % (step * 2) === 0) g.fillText(Math.round(T - s) ? `-${Math.round(T - s)}s` : 'now', x, h - 7 * d); }
+    // hover readout
+    const hv = spec.hover;
+    if (hv && hv.x * d > L) {
+      const x = hv.x * d, y = hv.y * d, f = y2hz(y, h), nm = nameHz(f);
+      g.strokeStyle = '#47d1c3'; g.globalAlpha = 0.6; g.lineWidth = d; g.beginPath(); g.moveTo(L, y); g.lineTo(w, y); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); g.globalAlpha = 1;
+      ui.rd.textContent = `${nm.sw}  \u00b7  ${nm.west}  \u00b7  ${f.toFixed(1)} Hz  \u00b7  ${nm.c > 0 ? '+' : ''}${nm.c}\u00a2`;
+    }
+    // scroll bar: thumb size = the share of history on screen
+    const hist = Math.min(1200, T), share = Math.min(1, span / hist);
+    ui.sc.style.setProperty('--tw', Math.max(24, share * ui.sc.clientWidth) + 'px');
+    ui.sc.setAttribute('aria-valuetext', spec.live ? 'now' : Math.round(T - end) + ' s ago');
+    ui.tm.textContent = spec.live ? 'now' : `${Math.round(T - end)} s ago`;
   },
   now(g, w, h, d) {
     g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
