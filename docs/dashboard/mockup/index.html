@@ -115,6 +115,47 @@ footer{display:flex;align-items:center;gap:12px;height:30px;padding:0 16px;borde
 footer b{color:var(--soft);font-weight:500}
 .note{margin-left:auto;font-size:12.5px}
 
+/* ---------- round 2: one play bar for the whole app ---------- */
+.tbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px 10px;padding:8px 16px 10px;border-bottom:1px solid var(--line);background:#0a0a12;flex:none;position:relative;z-index:29;user-select:none}
+.song{display:flex;align-items:center;gap:8px;height:40px;padding:0 10px 0 12px;border-radius:10px;border:1px solid var(--line2);background:var(--panel);max-width:230px;flex:none}
+.song select{border:0;background:transparent;font-weight:500;max-width:150px;height:36px}
+.song small{color:var(--mute);white-space:nowrap}
+.tb{width:36px;height:36px;display:grid;place-items:center;border:0;border-radius:50%;background:none;color:var(--soft);flex:none}
+.tb:hover{background:var(--raise);color:var(--ink)}
+.tb.big{width:44px;height:44px;background:var(--teal);color:#06201d}
+.tb.big:hover{background:#5fe0d3;color:#06201d}
+.tb.big svg{width:20px;height:20px;fill:currentColor;stroke:none}
+.seekw{flex:1 0 100%;order:9;position:relative;height:34px}
+.seekw canvas{width:100%;height:100%;display:block;cursor:pointer;border-radius:8px}
+.stip{position:absolute;bottom:calc(100% + 8px);transform:translateX(-50%);background:#161626;border:1px solid var(--line2);border-radius:8px;padding:6px 10px;font-size:13px;white-space:nowrap;pointer-events:none;box-shadow:0 10px 30px #000a}
+.stip b{font-weight:600}
+.ttime{font-size:14px;color:var(--soft);white-space:nowrap;min-width:92px;text-align:center}
+.ttime b{color:var(--ink);font-weight:500}
+.tnow{display:flex;flex-direction:column;line-height:1.25;min-width:150px;flex:1;font-size:13px}
+.tnow b{font-size:15px;font-weight:600}
+.tnow span{color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tbar .seg button{height:30px}
+.loopb{height:32px;padding:0 10px;border-radius:8px;border:1px solid var(--line2);background:none;color:var(--soft);font-size:13px;white-space:nowrap}
+.loopb.on{border-color:#7a5a20;color:#ffd98a;background:#231b0d}
+.tbar.empty .seekw,.tbar.empty .tnow,.tbar.empty .ttime,.tbar.empty .xtra{opacity:.35;pointer-events:none}
+/* ---------- round 2: your screens panel ---------- */
+.cust{position:fixed;z-index:40;top:0;right:0;bottom:0;width:min(440px,100vw);background:#0d0d17;border-left:1px solid var(--line2);padding:20px;overflow:auto;will-change:transform;box-shadow:-30px 0 60px #0008}
+.cust h3{margin:0;font-size:16px;font-weight:600}
+.cust p{margin:4px 0 14px;color:var(--mute);font-size:13px}
+.crow{display:grid;grid-template-columns:auto 1fr auto;grid-template-rows:auto auto;gap:6px 12px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line)}
+.crow.offr .ct,.crow.offr .cs{opacity:.45}
+.crow .ct{font-weight:500}
+.crow .cs{grid-column:2/4;grid-row:2;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.crow .cs .seg button{height:28px;padding:0 9px}
+.mv{display:flex;gap:2px}
+.mv button{width:28px;height:28px;border:0;border-radius:6px;background:none;color:var(--mute)}
+.mv button:hover{background:var(--raise);color:var(--ink)}
+.sw{position:relative;width:40px;height:24px;border-radius:12px;background:#2a2a40;border:0;flex:none;grid-row:1/3}
+.sw i{position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:#8a8aa6;transition:none}
+.sw.on{background:var(--teal2)}.sw.on i{background:var(--teal);left:19px}
+.mini{display:grid;grid-template-columns:repeat(12,1fr);grid-auto-rows:8px;grid-auto-flow:dense;gap:3px;padding:10px;border:1px solid var(--line);border-radius:10px;margin-bottom:8px;background:#08080e}
+.mini i{border-radius:3px;background:#1d2b2a;border:1px solid #2a4542;font-style:normal;font-size:10px;color:var(--soft);overflow:hidden;padding:1px 4px;white-space:nowrap}
+.cfoot{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
 @media (max-width:900px){.brand small,.chip span,.hint,.cap em{display:none}.meter{width:48px}}
 @media (max-width:700px){.p{grid-column:span 12!important}.tabs button{padding:0 9px}.brand{display:none}}
 @media (prefers-reduced-motion:reduce){*{transition:none!important}}
@@ -135,11 +176,23 @@ footer b{color:var(--soft);font-weight:500}
   <button class="ib" id="menu" aria-label="Settings and tools" data-h="Mic, names, tuner, songs, record, feedback. Ctrl+K finds anything."><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
 
+<div class="tbar" id="tbar">
+  <div class="song" data-h="The song you're learning. Every screen follows it. Pick another, or load a new one."><select id="songsel" aria-label="Song"><option value="rewa">Maa Rewa</option><option value="forty">Forty Six &amp; 2</option><option value="none">No song</option><option value="load">Load a song…</option></select><small id="songtrk">guitar</small></div>
+  <button class="tb" id="back" aria-label="Back 5 seconds" data-h="Back 5 s. Left arrow."><svg class="i" viewBox="0 0 24 24"><path d="M11 6L5 12l6 6M19 6l-6 6 6 6"/></svg></button>
+  <button class="tb big" id="pp" aria-label="Play" data-h="Play or pause. Space bar, from any screen."><svg class="i" viewBox="0 0 24 24" id="ppi"><path d="M7 5v14l12-7z"/></svg></button>
+  <button class="tb" id="fwd" aria-label="Forward 5 seconds" data-h="Forward 5 s. Right arrow."><svg class="i" viewBox="0 0 24 24"><path d="M13 6l6 6-6 6M5 6l6 6-6 6"/></svg></button>
+  <div class="ttime" id="ttime"><b>0:00</b> / 6:56</div>
+  <div class="seekw" id="seekw" data-h="Click or drag to move. Shift-drag to loop a stretch. Top row: the song's parts. Bottom row: its chords, coloured by job."><canvas id="seek"></canvas><div class="stip hide" id="stip"></div></div>
+  <div class="tnow" id="tnow" data-h="Where you are: the part, the chord now, and the next one"><b>Part A</b><span>chord D (home) → Gm in 2 s</span></div>
+  <div class="seg xtra" id="rate" data-h="Slow down without changing the pitch"><button data-r="0.5">50%</button><button data-r="0.75">75%</button><button data-r="1" class="on">100%</button></div>
+  <button class="loopb xtra" id="loopb" data-h="Loop: shift-drag on the bar, or press [ and ] for its start and end. Click to turn it off.">loop off</button>
+</div>
+
 <div id="dash" style="flex:1;display:flex;flex-direction:column;min-height:0">
   <div class="strip">
     <div id="lays" style="display:flex;gap:8px;flex-wrap:nowrap;overflow:auto"></div>
-    <span class="hint" id="hint">Drag a title to move · drag the corner to resize</span>
-    <button class="add" id="addb" data-h="Bring back a hidden screen"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Screens <span id="hcount" style="color:var(--mute)"></span></button>
+    <span class="hint" id="hint">Screens: choose which you see and how big · or drag titles and corners</span>
+    <button class="add" id="addb" data-h="Choose which screens you see, how wide and tall, and their order"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0M14 4v4M8 10v4M16 16v4"/></svg>Customise screens <span id="hcount" style="color:var(--mute)"></span></button>
   </div>
   <main id="main"><div class="grid" id="grid"></div></main>
 </div>
@@ -149,11 +202,13 @@ footer b{color:var(--soft);font-weight:500}
 <footer><b id="fh">Tip</b><span id="ft">Point at anything to see what it does here, instead of tooltips.</span><span class="note">Mockup: the sound and data are made up</span></footer>
 
 <div class="scrim hide" id="scrim"></div>
-<div class="pop tray hide" id="tray">
-  <h3>Screens</h3>
-  <p>Click one to add it. Faded ones are already on your dashboard. A hidden screen stops drawing, so the laptop does less work.</p>
-  <div class="cards" id="cards"></div>
-</div>
+<aside class="cust hide" id="cust">
+  <div style="display:flex;align-items:center;justify-content:space-between"><h3>Your screens</h3><button class="pb" id="custx" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p>Switch screens on and off, pick their width and height, and move them up or down. Changes show at once behind this panel and are kept in the layout you're on.</p>
+  <div class="mini" id="mini"></div>
+  <div id="crows"></div>
+  <div class="cfoot"><button class="lay" id="c-save">Save as a new layout…</button><button class="lay" id="c-reset">Reset this layout</button></div>
+</aside>
 <aside class="sheet hide" id="sheet">
   <div style="display:flex;align-items:center;justify-content:space-between"><h3>Settings and tools</h3><button class="pb" id="sheetx" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="grp">Listening</div>
@@ -216,11 +271,12 @@ const SCREENS = {
   pattern:{ t: 'Pattern', s: 'every piece of the kit, one lane each', w: 12, h: 6, segs: ['lanes', 'cycle', '3D'] },
   over:   { t: 'Overtones', s: 'strength of each partial', w: 4, h: 4 },
   shape:  { t: 'Song shape', s: 'one row per instrument', w: 8, h: 6, segs: ['tracks', '3D'] },
+  gmap:   { t: 'Guitar map', s: 'the open song\u2019s guitar: parts, chords, notes', w: 12, h: 6 },
   noticed:{ t: 'Noticed', s: 'observations, never grades', w: 4, h: 4 },
 };
 const PRESETS = {
   'Play':          [['spec', 8, 6], ['now', 4, 6], ['wheel', 4, 6], ['raga', 8, 6]],
-  'Study a song':  [['shape', 8, 6], ['noticed', 4, 6], ['pattern', 12, 6], ['track', 6, 5], ['spec', 6, 5]],
+  'Study a song':  [['gmap', 12, 6], ['shape', 8, 6], ['noticed', 4, 6], ['pattern', 12, 6], ['spec', 12, 5]],
   'Everything':    Object.entries(SCREENS).map(([k, v]) => [k, v.w, v.h]),
 };
 let store = {};
@@ -397,20 +453,16 @@ function pop(el, on, from = 'scale') {
 const scrim = $('scrim');
 function scrimOn(on) { if (on) scrim.classList.remove('hide'); spring(on ? 0 : 1, on ? 1 : 0, p => { scrim.style.opacity = p; if (!on && p < 0.01) scrim.classList.add('hide'); }, { k: 500, c: 45 }); }
 let open = null;
-function close() { if (!open) return; pop($(open), false, open === 'sheet' ? 'side' : 'scale'); scrimOn(false); open = null; }
+function close() { if (!open) return; pop($(open), false, open === 'sheet' || open === 'cust' ? 'side' : 'scale'); if (open !== 'cust') scrimOn(false); open = null; }
 function show(id) { if (open === id) return close(); close(); open = id; pop($(id), true, id === 'sheet' ? 'side' : 'scale'); scrimOn(true); }
 document.querySelectorAll('.sheet .seg button').forEach(b => b.onclick = () => b.parentNode.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)));
 scrim.onclick = close; $('sheetx').onclick = close;
 $('menu').onclick = () => show('sheet');
-$('addb').onclick = () => { show('tray'); drawCards(); };
-function drawCards() {
-  $('cards').innerHTML = Object.entries(SCREENS).map(([k, d]) => `<button class="card ${els[k] ? 'in' : ''}" data-k="${k}"><canvas data-k="${k}"></canvas><b>${d.t}</b><span>${d.s}</span></button>`).join('');
-  $('cards').querySelectorAll('.card').forEach(c => c.onclick = () => { close(); setTimeout(() => add(c.dataset.k), 120); });
-  $('cards').querySelectorAll('canvas').forEach(c => { const r = c.getBoundingClientRect(); c.width = r.width * 4; c.height = r.height * 4; DRAW[c.dataset.k](c.getContext('2d'), c.width, c.height, 1.6, true); });
-}
-
+$('addb').onclick = () => openCust();
 const CMDS = () => [
   ...Object.entries(SCREENS).map(([k, d]) => ({ n: (els[k] ? 'Go to ' : 'Add ') + d.t, s: 'screen', f: () => add(k) })),
+  { n: 'Customise screens', s: 'screen', f: () => openCust() },
+  { n: 'Play or pause the song', s: 'song', f: () => playPause() }, { n: 'Load a song', s: 'song', f: () => help('Song', 'In the app this opens the file picker.') },
   ...Object.keys(lays).map(n => ({ n: 'Layout: ' + n, s: 'layout', f: () => switchTo(n) })),
   ...['Microphone', 'Gate', 'Sa Re Ga or C D E', 'Pure or fretted', 'Songs', 'Tuner', 'Record session', 'Give feedback'].map(n => ({ n, s: 'settings', f: () => show('sheet') })),
   { n: 'Practice', s: 'screen', f: () => tab('practice') }, { n: 'Knowledge map', s: 'screen', f: () => tab('map') },
@@ -428,6 +480,13 @@ addEventListener('keydown', e => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); $('q').value = ''; find(); show('pal'); setTimeout(() => $('q').focus(), 30); }
   else if (e.key === 'Escape') { if (open) close(); else document.querySelectorAll('.p.max').forEach(maxi); }
   else if (e.key === 'Enter' && !open && document.activeElement === document.body) $('go').click();
+  else if (!e.target.closest('input,select,textarea') && !e.ctrlKey && !e.metaKey) {
+    if (e.key === ' ') { e.preventDefault(); playPause(); }
+    else if (e.key === 'ArrowLeft') seekTo(tp.pos - 5);
+    else if (e.key === 'ArrowRight') seekTo(tp.pos + 5);
+    else if (e.key === '[') { tp.a = tp.pos; if (tp.b != null && tp.b <= tp.a) tp.b = null; loopLabel(); }
+    else if (e.key === ']') { if (tp.a == null) tp.a = Math.max(0, tp.pos - 8); tp.b = Math.max(tp.a + 1, tp.pos); loopLabel(); }
+  }
 });
 
 /* ======== tabs: Dashboard / Practice / Map slide on the spring ======== */
@@ -606,6 +665,7 @@ let lastNote = -1;
 function frame(t) {
   T = t / 1000 + 12;
   const n = note(); if (n !== lastNote) { lastNote = n; const target = (Math.random() - 0.5) * 0.5; spring(needle.x, target, v => needle.x = v, { k: 260, c: 22 }); }
+  stepTransport(t);
   $('lvl').style.width = on ? (55 + 25 * Math.sin(T * 5) + 10 * Math.sin(T * 13)) + '%' : '0%';
   if (curTab === 'dash') for (const id in els) {
     const c = els[id].querySelector('canvas'), r = c.getBoundingClientRect();
@@ -614,6 +674,117 @@ function frame(t) {
   }
   requestAnimationFrame(frame);
 }
+
+/* ======== round 2: one play bar for the whole app ======== */
+const PARTS = [['A',0,7],['B',7,35],['C',35,43],['B',43,68],['D',68,75],['B',75,87],['E',87,107],['B',107,207],['C',207,220],['B',220,267],['C',267,291],['B',291,319],['D',319,352],['F',352,375],['F',375,388],['C',388,411],['G',411,416]];
+const PCOL = { A: '#3a3a55', B: '#2c4a62', C: '#4a3a62', D: '#3a5a4a', E: '#5a4a32', F: '#5a3242', G: '#33505a' };
+const JOBC = { home: '#3fd0c0', 'near home': '#6ea8ff', away: '#c18bff', pull: '#f2a65a' };
+const PROG = { A: [['D','home',4]], B: [['D','home',4],['Gm','away',2],['A','pull',2],['D','home',4],['Em','near home',2],['A','pull',2]], C: [['G','away',3],['A','pull',3]], D: [['Bm','near home',3],['G','away',3]], E: [['Dm','away',4],['C','away',2],['A','pull',2]], F: [['Gm','away',3],['A','pull',2]], G: [['D','home',5]] };
+const CHORDS = [];
+for (const [p, a, b] of PARTS) { let t = a, i = 0; while (t < b) { const [n, job, len] = PROG[p][i++ % PROG[p].length]; CHORDS.push({ n, job, a: t, b: Math.min(b, t + len) }); t += len; } }
+const DUR = 416;
+const tp = { pos: 0, playing: false, rate: 1, a: null, b: null, last: 0, song: 'rewa' };
+const mm = s => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+const partAt = t => PARTS.find(p => t >= p[1] && t < p[2]) || PARTS[PARTS.length - 1];
+const chordAt = t => CHORDS.findIndex(c => t >= c.a && t < c.b);
+const PLAY = '<path d="M7 5v14l12-7z"/>', PAUSE = '<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>';
+function playPause() { if (tp.song === 'none') { help('Song', 'Pick a song first, top left.'); return; } tp.playing = !tp.playing; $('ppi').innerHTML = tp.playing ? PAUSE : PLAY; $('pp').setAttribute('aria-label', tp.playing ? 'Pause' : 'Play'); }
+function seekTo(t) { tp.pos = Math.max(0, Math.min(DUR - 0.01, t)); }
+function loopLabel() { const on = tp.a != null && tp.b != null; $('loopb').classList.toggle('on', on); $('loopb').textContent = on ? `loop ${mm(tp.a)}–${mm(tp.b)}` : 'loop off'; }
+$('pp').onclick = playPause; $('back').onclick = () => seekTo(tp.pos - 5); $('fwd').onclick = () => seekTo(tp.pos + 5);
+$('loopb').onclick = () => { tp.a = tp.b = null; loopLabel(); };
+$('rate').querySelectorAll('button').forEach(b => b.onclick = () => { tp.rate = +b.dataset.r; $('rate').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); });
+$('songsel').onchange = e => {
+  const v = e.target.value;
+  if (v === 'load') { e.target.value = tp.song; help('Load a song', 'In the app this opens the file picker, then splits it into stems. Songs you loaded before are in this list.'); return; }
+  tp.song = v; $('tbar').classList.toggle('empty', v === 'none'); $('songtrk').textContent = v === 'none' ? '' : 'guitar';
+  if (v === 'none' && tp.playing) playPause();
+};
+function stepTransport(t) {
+  const dt = tp.last ? Math.min(0.1, (t - tp.last) / 1000) : 0; tp.last = t;
+  if (tp.playing) { tp.pos += dt * tp.rate; if (tp.a != null && tp.b != null && tp.pos >= tp.b) tp.pos = tp.a; if (tp.pos >= DUR) { tp.pos = 0; playPause(); } }
+  $('ttime').innerHTML = `<b>${mm(tp.pos)}</b> / ${mm(DUR)}`;
+  const pa = partAt(tp.pos), ci = chordAt(tp.pos), c = CHORDS[ci], nx = CHORDS[ci + 1];
+  $('tnow').innerHTML = c ? `<b>Part ${pa[0]} · ${c.n}</b><span>${c.n} is ${c.job}${nx ? ` → ${nx.n} in ${Math.max(0, nx.a - tp.pos).toFixed(0)} s` : ''}</span>` : '';
+  drawSeek();
+}
+const seek = $('seek'); let hoverT = null;
+function drawSeek() {
+  const d = fit(seek), g = seek.getContext('2d'), w = seek.width, h = seek.height, X = t => t / DUR * w;
+  g.fillStyle = '#12121e'; g.fillRect(0, 0, w, h);
+  const ph = h * 0.52;
+  for (const [n, a, b] of PARTS) { g.fillStyle = PCOL[n]; g.fillRect(X(a) + d, 0, X(b) - X(a) - 2 * d, ph); if (X(b) - X(a) > 16 * d) { g.fillStyle = '#e6e6f0'; g.font = `600 ${11 * d}px Jost`; g.textBaseline = 'middle'; g.fillText(n, X(a) + 5 * d, ph / 2); } }
+  for (const c of CHORDS) { g.fillStyle = JOBC[c.job]; g.globalAlpha = 0.85; g.fillRect(X(c.a), ph + 4 * d, Math.max(d, X(c.b) - X(c.a) - d), h - ph - 6 * d); }
+  g.globalAlpha = 1;
+  if (tp.a != null && tp.b != null) { g.fillStyle = 'rgba(255,217,138,0.18)'; g.fillRect(X(tp.a), 0, X(tp.b) - X(tp.a), h); g.fillStyle = '#ffd98a'; g.fillRect(X(tp.a), 0, 2 * d, h); g.fillRect(X(tp.b) - 2 * d, 0, 2 * d, h); }
+  g.fillStyle = 'rgba(7,7,13,0.45)'; g.fillRect(0, 0, X(tp.pos), h);
+  if (hoverT != null) { g.fillStyle = 'rgba(255,255,255,0.35)'; g.fillRect(X(hoverT), 0, d, h); }
+  g.fillStyle = '#fff'; g.fillRect(X(tp.pos) - d, -2, 2 * d, h + 4); g.beginPath(); g.arc(X(tp.pos), h / 2, 6 * d, 0, 7); g.fill();
+}
+const tAt = e => { const r = seek.getBoundingClientRect(); return Math.max(0, Math.min(DUR, (e.clientX - r.left) / r.width * DUR)); };
+seek.addEventListener('pointerdown', e => {
+  if (tp.song === 'none') return;
+  seek.setPointerCapture(e.pointerId);
+  const t0 = tAt(e), loop = e.shiftKey;
+  if (!loop) seekTo(t0);
+  const mv = ev => { const t = tAt(ev); if (loop) { tp.a = Math.min(t0, t); tp.b = Math.max(t0, t); loopLabel(); } else seekTo(t); };
+  const up = () => { seek.removeEventListener('pointermove', mv); seek.removeEventListener('pointerup', up); if (loop && tp.b - tp.a < 0.5) { tp.a = tp.b = null; loopLabel(); } if (loop && tp.a != null) seekTo(tp.a); };
+  seek.addEventListener('pointermove', mv); seek.addEventListener('pointerup', up);
+});
+seek.addEventListener('pointermove', e => {
+  hoverT = tAt(e); const p = partAt(hoverT), c = CHORDS[chordAt(hoverT)], r = seek.getBoundingClientRect();
+  const tip = $('stip'); tip.classList.remove('hide'); tip.style.left = (e.clientX - r.left) + 'px';
+  tip.innerHTML = `<b>${mm(hoverT)}</b> · part ${p[0]}${c ? ` · ${c.n} <span style="color:${JOBC[c.job]}">${c.job}</span>` : ''}`;
+});
+seek.addEventListener('pointerleave', () => { hoverT = null; $('stip').classList.add('hide'); });
+
+/* the Guitar map screen follows the play bar (its own zoom and scroll come from the guitar-map work) */
+DRAW.gmap = (g, w, h, d) => {
+  g.fillStyle = '#0e0e18'; g.fillRect(0, 0, w, h);
+  const L = 64 * d, win = 40, t0 = Math.max(0, Math.min(DUR - win, tp.pos - win * 0.3)), X = t => L + (t - t0) / win * (w - L - 10 * d);
+  g.font = `${11.5 * d}px Jost`; g.textBaseline = 'middle'; g.fillStyle = '#6c6c86';
+  g.fillText('parts', 10 * d, 18 * d); g.fillText('chords', 10 * d, 46 * d);
+  for (const [n, a, b] of PARTS) { if (b < t0 || a > t0 + win) continue; g.fillStyle = PCOL[n]; g.fillRect(Math.max(L, X(a)) + d, 8 * d, Math.min(X(b), w) - Math.max(L, X(a)) - 2 * d, 20 * d); g.fillStyle = '#e6e6f0'; g.fillText(n, Math.max(L, X(a)) + 6 * d, 18 * d); }
+  for (const c of CHORDS) { if (c.b < t0 || c.a > t0 + win) continue; const x0 = Math.max(L, X(c.a)), x1 = Math.min(w - 10 * d, X(c.b)); g.fillStyle = JOBC[c.job]; g.globalAlpha = 0.85; g.fillRect(x0 + d, 34 * d, x1 - x0 - 2 * d, 24 * d); g.globalAlpha = 1; if (x1 - x0 > 26 * d) { g.fillStyle = '#07070d'; g.font = `600 ${12 * d}px Jost`; g.fillText(c.n, x0 + 6 * d, 46 * d); g.font = `${11.5 * d}px Jost`; } }
+  const top = 70 * d;
+  for (let i = 0; i < 160; i++) { const t = t0 + i * win / 160; const n = phrase[Math.floor(t / 0.7) % phrase.length]; if ((i * 7) % 5 === 0) continue; g.fillStyle = HUE(n % 12); g.globalAlpha = 0.8; g.fillRect(X(t), top + (h - top - 12 * d) * (1 - n / 12) - 3 * d, (w - L) / 160 - d, 5 * d); }
+  g.globalAlpha = 1;
+  const px = X(tp.pos); g.fillStyle = '#fff'; g.fillRect(px - d, 4 * d, 2 * d, h - 8 * d);
+};
+
+/* ======== round 2: one panel to choose your screens ======== */
+const SIZES = [['S', 4], ['M', 6], ['L', 8], ['Full', 12]], HEIGHTS = [['short', 4], ['medium', 6], ['tall', 9]];
+const ORDER = () => [...items.map(i => i.id), ...Object.keys(SCREENS).filter(k => !els[k])];
+function openCust() { drawCust(); if (open === 'cust') return; close(); open = 'cust'; pop($('cust'), true, 'side'); }
+$('custx').onclick = () => close();
+function nearest(list, v) { return list.reduce((a, b) => Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a)[0]; }
+function drawCust() {
+  $('mini').innerHTML = items.map(i => `<i style="grid-column:span ${i.w};grid-row:span ${i.h}">${SCREENS[i.id].t}</i>`).join('');
+  $('crows').innerHTML = ORDER().map(k => {
+    const it = items.find(i => i.id === k), d = SCREENS[k], w = it ? it.w : d.w, h = it ? it.h : d.h;
+    return `<div class="crow ${it ? '' : 'offr'}" data-k="${k}">
+      <button class="sw ${it ? 'on' : ''}" data-act="tog" role="switch" aria-checked="${!!it}" aria-label="Show ${d.t}"><i></i></button>
+      <div class="ct">${d.t}</div>
+      <div class="mv"><button data-act="up" aria-label="Move up">\u2191</button><button data-act="down" aria-label="Move down">\u2193</button></div>
+      <div class="cs"><div class="seg">${SIZES.map(([n, v]) => `<button data-act="w" data-v="${v}" class="${n === nearest(SIZES, w) ? 'on' : ''}">${n}</button>`).join('')}</div>
+        <div class="seg">${HEIGHTS.map(([n, v]) => `<button data-act="h" data-v="${v}" class="${n === nearest(HEIGHTS, h) ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+    </div>`;
+  }).join('');
+  $('crows').querySelectorAll('.crow').forEach(r => r.onclick = e => {
+    const b = e.target.closest('[data-act]'); if (!b) return;
+    const k = r.dataset.k, it = items.find(i => i.id === k), act = b.dataset.act;
+    if (act === 'tog') { it ? remove(k) : add(k); setTimeout(drawCust, it ? 450 : 60); return; }
+    if (!it) { add(k); setTimeout(drawCust, 60); return; }
+    if (act === 'w' || act === 'h') { flip(() => { it[act] = +b.dataset.v; apply(els[k], it); }); }
+    if (act === 'up' || act === 'down') {
+      const a = items.indexOf(it), z = act === 'up' ? a - 1 : a + 1; if (z < 0 || z >= items.length) return;
+      flip(() => { items.splice(a, 1); items.splice(z, 0, it); items.forEach(i => grid.appendChild(els[i.id])); });
+    }
+    save(); markCustom(); drawCust();
+  });
+}
+$('c-save').onclick = () => { $('savel').click(); drawCust(); };
+$('c-reset').onclick = () => { const base = PRESETS[cur]; if (!base) { help('Reset', 'Only the built-in layouts can be reset.'); return; } const keep = new Set(base.map(x => x[0])); items.filter(i => !keep.has(i.id)).forEach(i => remove(i.id)); setTimeout(() => { flip(() => { items = base.map(a => ({ id: a[0], w: a[1], h: a[2] })); items.forEach(it => { if (!els[it.id]) { els[it.id] = make(it.id); } apply(els[it.id], it); grid.appendChild(els[it.id]); }); }); save(); drawCust(); }, 450); };
 
 render();
 document.fonts && document.fonts.ready.then(() => {});
