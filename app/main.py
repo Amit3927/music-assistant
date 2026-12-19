@@ -27,7 +27,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-19 build 29"
+VERSION = "2026-12-19 build 30"
 app = FastAPI(title="Music Assistant")
 
 

@@ -1,4 +1,4 @@
-// Guitar map (build 29): one track of the open song, the guitar stem by default.
+// Guitar map (build 30): one track of the open song, the guitar stem by default.
 //
 //  seek bar   the whole song: parts, held chords, tension, the playhead, and a window you
 //             drag to scroll and drag by its edges to zoom (or pick 10 s, 30 s, 1 min, whole)

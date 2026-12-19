@@ -2,7 +2,7 @@
 
 Update with `.\.venv\Scripts\python.exe -m app.update` (see README, "Updating to a new build"). Your `data\` folder is never touched.
 
-## Build 29 (2026-12-19): guitar map, zoom in and see why
+## Build 30 (2026-12-19): guitar map, zoom in and see why
 - A seek bar over the whole song: drag its window to scroll, drag the window's edges to zoom, or pick 10 s, 30 s, 1 min or whole. It follows the song while it plays.
 - Chords you can read: only held chords get a name; quick passing chords hide behind a switch. Every change says what it does: → away, → pull, ✓ resolves home.
 - Connections: a line runs through each phrase with every step named (step, skip, a fifth, octave). Filled notes belong to the chord under them, outlined notes lean outside it, and each chord's own notes are tinted behind it.

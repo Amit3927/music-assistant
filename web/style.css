@@ -478,7 +478,7 @@ header .chip { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .gm-row { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; border-top: 1px solid var(--line); }
 .gm-row .nm { min-width: 44px; font-size: 15px; }
 .gm-row .chip { flex: none; min-width: 70px; text-align: center; border-radius: 5px; color: #0d131d; font-weight: 600; padding: 2px 6px; }
-/* guitar map, build 29: seek bar, legend, what's happening, story */
+/* guitar map, build 30: seek bar, legend, what's happening, story */
 .gmap canvas.gm-ov { width: 100%; height: 64px; flex: none; cursor: grab; border-radius: 6px; touch-action: none; }
 .gm-ovwrap { margin-bottom: 6px; }
 .gm-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 12px; margin: 4px 0; }
