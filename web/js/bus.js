@@ -25,8 +25,9 @@ if (typeof window !== 'undefined') {
 }
 
 // run a view's draw function every animation frame, and keep going even if it throws
-export function animate(fn) {
-  const loop = () => { try { fn(); } catch (e) { reportError(e); } requestAnimationFrame(loop); };
+// el (optional): skip drawing while el is hidden, e.g. its screen was taken off the dashboard
+export function animate(fn, el) {
+  const loop = () => { try { if (!el || el.offsetParent !== null) fn(); } catch (e) { reportError(e); } requestAnimationFrame(loop); };
   requestAnimationFrame(loop);
 }
 

@@ -18,6 +18,7 @@ import { PatternView } from './pattern.js';
 import { Fretboard, TUNINGS } from './fretboard.js';
 import { Practice } from './practice.js';
 import { initKnowledge } from './map/index.js';
+import { initDashboard } from './dashboard.js';
 
 const $ = id => document.getElementById(id);
 const api = async (path, body) => {
@@ -297,15 +298,6 @@ async function init() {
   // ---- pattern analyser ----
   new PatternView($('pattern'), songPanel);
 
-  // ---- every panel can grow to fill the window ----
-  for (const p of document.querySelectorAll('main .panel')) {
-    const b = document.createElement('button');
-    b.className = 'btn small expand'; b.textContent = '⤢'; b.title = 'make this panel fill the window (Esc to go back)';
-    b.onclick = () => { const on = !p.classList.contains('max'); document.querySelectorAll('.panel.max').forEach(x => x.classList.remove('max')); p.classList.toggle('max', on); document.body.classList.toggle('has-max', on); b.textContent = on ? '✕' : '⤢'; };
-    p.querySelector('.panel-head').appendChild(b);
-  }
-  window.addEventListener('keydown', e => { if (e.key === 'Escape') { document.querySelectorAll('.panel.max').forEach(x => { x.classList.remove('max'); x.querySelector('.expand').textContent = '⤢'; }); document.body.classList.remove('has-max'); } });
-
   // ---- tuner and feedback ----
   new Tuner($('tuner-panel'));
   $('tuner-toggle').onclick = () => $('tuner').classList.toggle('hidden');
@@ -314,11 +306,12 @@ async function init() {
 
   // ---- practice: a clickable neck and keyboard with questions ----
   const practice = new Practice($('practice'));
-  $('practice-toggle').onclick = () => practice.open(!practice.isOpen());
   // ---- knowledge map: its own screen, and ◆ Map on every screen ----
   const km = initKnowledge({ songPanel });
-  $('map-toggle').onclick = () => (km.map.isOpen() ? km.map.close() : km.map.open().catch(e => status('The map could not open: ' + e.message)));
   $('map-capture').onclick = () => km.capture.open();
+
+  // ---- build 27: screens you add and remove, layouts, settings sheet, Ctrl+K, help line ----
+  initDashboard({ practice, km, api });
 
   if (!listening) status('Press Start listening, then play. The space bar marks sam; F D S or J K L tap low, ring and click.');
 }

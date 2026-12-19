@@ -25,7 +25,7 @@ if you install that part.
 
 ### Chords (optional)
 
-Chord names are off by default. Tick **chords** in the top bar and the Now
+Chord names are off by default. Tick **chords** on the Swara wheel and the Now
 panel names the chord you're strumming, matched against a bank of 456 shapes
 (38 kinds, from power chords and triads through 7ths, 9ths, 11ths, 13ths,
 altered and sus chords, on all 12 roots). Under the name it shows the notes
@@ -76,7 +76,7 @@ or say bols near the mic. You can also use the keyboard: **F** or **J** = low,
 
 ## Reference songs
 
-Open **Songs**, load an MP3, WAV, FLAC or OGG, and tick "split into stems".
+Open **☰ → Reference songs**, load an MP3, WAV, FLAC or OGG, and tick "split into stems".
 It splits the song on your laptop's CPU into drums, bass, guitar, piano,
 vocals and other (Demucs `htdemucs_6s`), then analyses each stem. Expect a few
 minutes per song; you can keep playing while it works.
@@ -153,6 +153,7 @@ During a question the neck and keys are blank except Sa, which keeps its ring. A
 A 3D map of what you play, hear and think, linked in one place. The design is in `docs/knowledge-map/SPEC.md`.
 
 - **◆ Map** (top of every screen, or press **M**): saves the last seconds of playing as a moment. Drag the slider for how far back (it stops where you pressed stop), draw a box on the strip to cut noise, pick a feeling (the nine rasas) or type your own word and take a suggestion from the Natyashastra. The raga, pitch, cycle and loudness come from the analysis already running; nothing is worked out twice.
+- **Dashboard** (build 27): hide a screen with ✕, bring it back from **+ Screens**, drag a title to move it, drag the corner to resize. Switch layouts (Play, Study a song, Everything) or keep your own with **Save as…**; they live in `data/ui/layout.json`. Settings and tools are under **☰**. **Ctrl+K** finds anything. The line at the bottom explains whatever you point at.
 - **Knowledge map** (top bar): every moment, pattern, raga, concept, feeling and note as a shape drawn from its own sound. Drag dimension chips onto X, Y, Z, colour, size and slice; make your own dimensions, also from formulas. Links stay hidden until you hover or select; drag the **+** handle onto another node to link, **L** shows all of them. Double-click a raga to open its body and the raga lab.
 - Everything is saved on this laptop in `data\map\` (`map.db`, clips in `clips\`). "Export as Markdown" writes one file per node with `[[links]]`, so the folder opens in Obsidian.
 
@@ -306,7 +307,7 @@ it opened, or the reason it couldn't open one.
 - **Raga chooser** ("choose raga" on the raga map): every raga grouped by thaat, thaats in a chain that changes one note at a time, each raga's allowed and off-limits notes, up/down movement, strongest notes and time of day, plus the ragas that fit your last minute of playing.
 - **Song shape**: a 3D picture with one fixed layout for everything: time left to right, swara as height, layers in depth (you, vocals, guitar, piano, bass, other, drums, mix). Chords ride on top, beats and sam on the floor, and lines join layers sounding the same note or a fifth apart. "reference song" draws a whole song from Songs; your playing lands on the same clock while it plays. The old cycle tower is under "cycle".
 - **⤢** on any panel makes it fill the window (Esc to go back).
-- **Tuner**: the Tuner button opens a guitar tuner (standard, drop, open and lowered tunings, A4 reference adjustable). It finds the nearest string, or click a string to tune only that one.
+- **Tuner**: **☰ → Tuner** opens a guitar tuner (standard, drop, open and lowered tunings, A4 reference adjustable). It finds the nearest string, or click a string to tune only that one.
 - **Feedback mode**: click "feedback", then click any part of the app and write the change you want (Ctrl+V pastes a screenshot). Notes are saved in `data\feedback\requests.md`; send that file to Claude or use "copy all".
 - WASAPI inputs open in exclusive mode first, which takes the sound straight from the driver and skips Windows voice effects (noise suppression, Voice Clarity) that fade a sustained guitar out. Other apps cannot use the mic while the app listens this way. The status line shows "exclusive mode" or "shared mode".
 - Tests: `.\.venv\Scripts\python.exe -m pytest`, and `node tests/<name>.test.mjs` for each file in `tests` (`kmap.test.mjs` covers the map's physics, formulas and word suggestions).

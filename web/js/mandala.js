@@ -26,7 +26,7 @@ export class Mandala {
     new ResizeObserver(() => this.resize()).observe(canvas);
     this.resize();
     setInterval(() => this.decay(), 1000);
-    animate(() => this.draw());
+    animate(() => this.draw(), canvas);
   }
 
   resize() {
