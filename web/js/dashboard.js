@@ -164,7 +164,7 @@ export function initDashboard({ practice, km, api }) {
     const col = (main.clientWidth - 32 + 8) / 12, row = 72, x0 = e.clientX, y0 = e.clientY, w0 = it.w, h0 = it.h;
     el.classList.add('lift'); document.body.style.userSelect = 'none';
     const mv = ev => {
-      const w = Math.max(3, Math.min(12, Math.round(w0 + (ev.clientX - x0) / col))), h = Math.max(3, Math.min(16, Math.round(h0 + (ev.clientY - y0) / row)));
+      const w = Math.max(3, Math.min(12, Math.round(w0 + (ev.clientX - x0) / col))), h = Math.max(3, Math.min(18, Math.round(h0 + (ev.clientY - y0) / row)));
       if (w !== it.w || h !== it.h) { flip(() => { it.w = w; it.h = h; el.style.setProperty('--w', w); el.style.setProperty('--h', h); }); window.dispatchEvent(new Event('resize')); }
     };
     const up = () => { removeEventListener('pointermove', mv); removeEventListener('pointerup', up); el.classList.remove('lift'); document.body.style.userSelect = ''; save(); window.dispatchEvent(new Event('resize')); };
@@ -240,14 +240,15 @@ export function initDashboard({ practice, km, api }) {
   const scrim = $('scrim');
   function close() {
     if (!open) return;
-    pop($(open), false, open === 'sheet'); open = null;
+    pop($(open), false, open === 'sheet' || open === 'cust'); open = null;
     scrim._s && scrim._s.stop();
     scrim._s = spring(+scrim.style.opacity || 1, 0, p => { scrim.style.opacity = p; if (p < 0.01) scrim.classList.add('hidden'); }, { k: 500, c: 45 });
   }
   function openPop(id) {
     if (open === id) return close();
     if (open) close();
-    open = id; pop($(id), true, id === 'sheet');
+    open = id; pop($(id), true, id === 'sheet' || id === 'cust');
+    if (id === 'cust') return;                 // no dimming: you watch the dashboard change behind it
     scrim.classList.remove('hidden'); scrim._s && scrim._s.stop();
     scrim._s = spring(+scrim.style.opacity || 0, 1, p => (scrim.style.opacity = p), { k: 500, c: 45 });
   }
@@ -259,17 +260,51 @@ export function initDashboard({ practice, km, api }) {
   $('record-start').onclick = () => { if (!$('record').classList.contains('on')) $('record').click(); };
   $('reset-layouts').onclick = () => { for (const n of Object.keys(BUILT_IN)) store.lays[n] = copy(BUILT_IN[n]); const n = BUILT_IN[store.cur] ? store.cur : 'Play'; store.cur = ''; close(); switchTo(n); };
 
-  $('addb').onclick = () => { drawCards(); openPop('tray'); };
-  function drawCards() {
-    $('cards').innerHTML = Object.entries(SCREENS).map(([k, d]) => `<button class="card ${items.some(i => i.id === k) ? 'in' : ''}" data-k="${k}"><b>${d.t}</b><span>${d.s}</span></button>`).join('');
-    $('cards').querySelectorAll('.card').forEach(c => (c.onclick = () => { close(); setTimeout(() => show(c.dataset.k), 120); }));
+  // ---- Customise screens: one panel with a switch, a width, a height and an order for each ----
+  const WIDTHS = [['S', 4], ['M', 6], ['L', 8], ['Full', 12]], HEIGHTS = [['short', 4], ['medium', 7], ['tall', 10], ['very tall', 14]];
+  const near = (list, v) => list.reduce((a, b) => (Math.abs(b[1] - v) < Math.abs(a[1] - v) ? b : a))[0];
+  $('addb').onclick = () => { drawCust(); if (open !== 'cust') openPop('cust'); };
+  $('cust-close').onclick = close;
+  function drawCust() {
+    const on = new Set(items.map(i => i.id));
+    $('mini').innerHTML = items.map(i => `<i style="grid-column:span ${i.w};grid-row:span ${i.h}">${esc(SCREENS[i.id].t)}</i>`).join('');
+    const order = [...items.map(i => i.id), ...Object.keys(SCREENS).filter(k => !on.has(k))];
+    $('crows').innerHTML = order.map(k => {
+      const it = items.find(i => i.id === k), d = SCREENS[k], w = it ? it.w : d.w, h = it ? it.h : d.h;
+      return `<div class="crow ${it ? '' : 'offr'}" data-k="${k}">
+        <button class="sw ${it ? 'on' : ''}" data-act="tog" role="switch" aria-checked="${!!it}" aria-label="Show ${esc(d.t)}"><i></i></button>
+        <div class="ct">${esc(d.t)}<small>${esc(d.s)}</small></div>
+        <div class="mv"><button data-act="up" aria-label="Move ${esc(d.t)} up">↑</button><button data-act="down" aria-label="Move ${esc(d.t)} down">↓</button></div>
+        <div class="cs"><div class="seg" aria-label="Width">${WIDTHS.map(([n, v]) => `<button data-act="w" data-v="${v}" class="${n === near(WIDTHS, w) ? 'on' : ''}">${n}</button>`).join('')}</div>
+          <div class="seg" aria-label="Height">${HEIGHTS.map(([n, v]) => `<button data-act="h" data-v="${v}" class="${n === near(HEIGHTS, h) ? 'on' : ''}">${n}</button>`).join('')}</div></div>
+      </div>`;
+    }).join('');
   }
+  $('crows').addEventListener('click', e => {
+    const b = e.target.closest('[data-act]'), r = e.target.closest('.crow'); if (!b || !r) return;
+    const k = r.dataset.k, it = items.find(i => i.id === k), act = b.dataset.act;
+    if (act === 'tog') { if (it) hide(k); else show(k); setTimeout(drawCust, it ? 520 : 80); return; }
+    if (!it) { show(k); setTimeout(drawCust, 80); return; }
+    if (act === 'w' || act === 'h') { flip(() => { it[act] = +b.dataset.v; apply(); }); }
+    if (act === 'up' || act === 'down') {
+      const a = items.indexOf(it), z = act === 'up' ? a - 1 : a + 1; if (z < 0 || z >= items.length) return;
+      flip(() => { items.splice(a, 1); items.splice(z, 0, it); apply(); });
+    }
+    save(); drawCust();
+  });
+  $('c-save').onclick = () => { close(); setTimeout(nameLayout, 200); };
+  $('c-reset').onclick = () => {
+    const base = BUILT_IN[store.cur];
+    if (!base) { help('Reset', 'Only Play, Study a song and Everything can be reset. Delete your own layouts with × on their name.'); return; }
+    flip(() => { items = toItems(base); apply(); }); save(); drawCust();
+  };
 
   // ---- Ctrl+K: find any screen, layout, setting or tool ----
   const sheetRow = (n, id) => ({ n, s: 'setting', f: () => { openPop('sheet'); setTimeout(() => $(id).focus(), 200); } });
   const commands = () => [
     ...Object.entries(SCREENS).map(([k, d]) => ({ n: (items.some(i => i.id === k) ? 'Go to ' : 'Add ') + d.t, s: 'screen', f: () => show(k) })),
     ...Object.keys(store.lays).map(n => ({ n: 'Layout: ' + n, s: 'layout', f: () => switchTo(n) })),
+    { n: 'Customise screens', s: 'screen', f: () => $('addb').click() },
     { n: 'Practice', s: 'screen', f: () => tab('practice') }, { n: 'Knowledge map', s: 'screen', f: () => tab('map') },
     sheetRow('Microphone', 'device'), sheetRow('Gate', 'gate'), sheetRow('Quiet room', 'calibrate'), sheetRow('Names: Sa Re Ga or C D E', 'names'),
     sheetRow('Pure or fretted', 'reference'), sheetRow('Close enough (cents)', 'tol'), sheetRow('Find Sa from my playing', 'findsa'),
@@ -341,6 +376,12 @@ export function initDashboard({ practice, km, api }) {
     const head = scr ? SCREENS[scr.dataset.screen]?.t || '' : (n.getAttribute('aria-label') || n.textContent || '').trim().split('\n')[0].slice(0, 28);
     help(head || 'Tip', n.dataset.h);
   });
+
+  // ---- full screens, drawers and a filled screen start under the top bar and the play bar ----
+  const setTop = () => document.documentElement.style.setProperty('--top', `${Math.round($('tbar') ? $('tbar').getBoundingClientRect().bottom : 56)}px`);
+  const topWatch = new ResizeObserver(setTop);
+  topWatch.observe(document.querySelector('header')); if ($('tbar')) topWatch.observe($('tbar'));
+  addEventListener('scroll', setTop, { passive: true }); setTop();
 
   // ---- start: this browser's copy now, then the data folder's copy ----
   items = toItems(layout());

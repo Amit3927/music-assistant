@@ -478,3 +478,54 @@ header .chip { flex: 0 1 auto; min-width: 0; overflow: hidden; }
 .gm-row { display: flex; gap: 10px; align-items: flex-start; padding: 5px 0; border-top: 1px solid var(--line); }
 .gm-row .nm { min-width: 44px; font-size: 15px; }
 .gm-row .chip { flex: none; min-width: 70px; text-align: center; border-radius: 5px; color: #0d131d; font-weight: 600; padding: 2px 6px; }
+
+/* ---------- build 29: one play bar under the top bar, on every screen ---------- */
+:root { --top: 112px; }
+.tbar { position: sticky; top: 56px; z-index: 29; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 16px 8px; background: #0a0a12; border-bottom: 1px solid var(--line); user-select: none; }
+.tsong { display: flex; align-items: center; gap: 6px; height: 40px; padding: 0 10px 0 6px; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel); max-width: 280px; flex: none; }
+.tsong select { border: 0; background: transparent; font-weight: 500; max-width: 190px; height: 34px; }
+.tsong small { color: var(--muted); white-space: nowrap; }
+.tb { width: 36px; height: 36px; display: grid; place-items: center; border: 0; border-radius: 50%; background: none; color: var(--soft); flex: none; cursor: pointer; }
+.tb:hover { background: var(--raise); color: #fff; }
+.tb.big { width: 42px; height: 42px; background: var(--teal); color: #06201d; }
+.tb.big:hover { background: #5fe0d3; color: #06201d; }
+.tb.big svg { width: 20px; height: 20px; fill: currentColor; stroke: none; }
+.ttime { font-size: 14px; color: var(--soft); white-space: nowrap; min-width: 92px; text-align: center; }
+.ttime b { color: #fff; font-weight: 500; }
+.tnow { display: flex; flex-direction: column; line-height: 1.25; flex: 1; min-width: 120px; font-size: 13px; overflow: hidden; }
+.tnow b { font-size: 15px; font-weight: 600; color: #fff; white-space: nowrap; }
+.tnow span { color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.trate button { height: 30px; }
+.tloop { height: 32px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line2); background: none; color: var(--soft); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+.tloop.on { border-color: #7a5a20; color: #ffd98a; background: #231b0d; }
+.tbar .seekw { flex: 1 0 100%; order: 9; position: relative; height: 26px; }
+.tbar .seekw canvas { width: 100%; height: 100%; display: block; cursor: pointer; border-radius: 6px; }
+.tbar .stip { position: absolute; bottom: calc(100% + 6px); transform: translateX(-50%); background: #161626; border: 1px solid var(--line2); border-radius: 8px; padding: 5px 10px; font-size: 13px; white-space: nowrap; pointer-events: none; box-shadow: 0 10px 30px #000a; z-index: 5; }
+.tbar.empty .seekw, .tbar.empty .trate, .tbar.empty .tloop, .tbar.empty .tback, .tbar.empty .tfwd, .tbar.empty .ttime { display: none; }
+/* everything that sits under the bars starts at --top (set from their real height) */
+.practice-screen { top: calc(var(--top) + 8px); }
+body #kmap.km { top: var(--top); }
+.panel.max { top: calc(var(--top) + 8px); }
+.drawer, .fb-drawer { top: calc(var(--top) + 8px); max-height: calc(100vh - var(--top) - 48px); }
+.banner { top: calc(var(--top) + 4px); }
+
+/* ---------- build 29: the Customise screens panel ---------- */
+.cust { position: fixed; z-index: 40; top: 0; right: 0; bottom: 0; width: min(440px, 100vw); background: #0d0d17; border-left: 1px solid var(--line2); padding: 18px 20px; overflow: auto; will-change: transform; box-shadow: -30px 0 60px #0008; }
+.cust .sheet-head { margin-bottom: 0; }
+.cust p { margin: 4px 0 14px; color: var(--muted); font-size: 13px; }
+.mini { display: grid; grid-template-columns: repeat(12, 1fr); grid-auto-rows: 7px; grid-auto-flow: dense; gap: 3px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 8px; background: #08080e; }
+.mini i { border-radius: 3px; background: #1d2b2a; border: 1px solid #2a4542; font-style: normal; font-size: 11px; color: var(--soft); overflow: hidden; padding: 1px 4px; white-space: nowrap; }
+.crow { display: grid; grid-template-columns: auto 1fr auto; grid-template-rows: auto auto; gap: 6px 12px; align-items: center; padding: 12px 4px; border-bottom: 1px solid var(--line); }
+.crow.offr .ct, .crow.offr .cs { opacity: .45; }
+.crow .ct { font-weight: 500; color: #fff; }
+.crow .ct small { display: block; color: var(--muted); font-weight: 400; font-size: 12px; }
+.crow .cs { grid-column: 2 / 4; grid-row: 2; display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.crow .cs .seg button { height: 28px; padding: 0 9px; }
+.mv { display: flex; gap: 2px; }
+.mv button { width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: var(--muted); cursor: pointer; font: inherit; }
+.mv button:hover { background: var(--raise); color: #fff; }
+.sw { position: relative; width: 40px; height: 24px; border-radius: 12px; background: #2a2a40; border: 0; flex: none; grid-row: 1 / 3; cursor: pointer; }
+.sw i { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #8a8aa6; }
+.sw.on { background: #1d5a54; }
+.sw.on i { background: var(--teal); left: 19px; }
+.cfoot { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }

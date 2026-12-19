@@ -21,6 +21,7 @@ import { Practice } from './practice.js';
 import { bindModePicker } from './chordflow.js';
 import { initKnowledge } from './map/index.js';
 import { initDashboard } from './dashboard.js';
+import { Transport } from './transport.js';
 
 const $ = id => document.getElementById(id);
 const api = async (path, body) => {
@@ -278,6 +279,10 @@ async function init() {
     onActive: on => { chords.setSongActive(on); spec.showSong = on; ot.showSong = on; mandala.showSong = on; spec.dirty = true; shape && shape.songLoaded(); },
     onSuggestSa: pc => { state.saPc = pc; $('sa').value = pc; settingsChanged(); persist(); },
   });
+  // ---- build 29: one play bar for every screen, driving the Songs player ----
+  new Transport($('tbar'), songPanel, {
+    openSongs: pick => { $('songs').classList.remove('hidden'); if (pick) songPanel.root.querySelector('input[type=file]').click(); },
+  });
 
   // ---- song shape (3D) and the cycle tower share one panel ----
   shape = new SongShape($('shape3d'), $('shape-legend'), songPanel, $('shape2d'), $('shape-layers'));
@@ -324,7 +329,7 @@ async function init() {
   // ---- build 27: screens you add and remove, layouts, settings sheet, Ctrl+K, help line ----
   initDashboard({ practice, km, api });
 
-  if (!listening) status('Press Start listening, then play. The space bar marks sam; F D S or J K L tap low, ring and click.');
+  if (!listening) status('Press Start listening, then play. With a song open the space bar plays and pauses it; without one it marks sam. F D S or J K L tap low, ring and click.');
 }
 
 init().catch(e => status('Startup failed: ' + e.message));
