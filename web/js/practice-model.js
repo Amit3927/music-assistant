@@ -11,6 +11,7 @@ export const MODES = {
   ear: { name: 'by ear', hint: 'Sa sounds, then a mystery note; click where it is' },
   steps: { name: 'steps', hint: 'the first note is shown and sounds, then a second one; click where it went' },
   walk: { name: 'raga walk', hint: 'click the raga going up from Sa to Sa above, then back down' },
+  chords: { name: 'chord flow', hint: 'the seven chords of a thaat: home, away, pull, where each likes to go, and loops you build and play' },
 };
 
 export const swaraOf = (mi, saMidi) => (((mi - saMidi) % 12) + 12) % 12;

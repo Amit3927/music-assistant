@@ -17,6 +17,7 @@ import { ChordView } from './chords.js';
 import { PatternView } from './pattern.js';
 import { Fretboard, TUNINGS } from './fretboard.js';
 import { Practice } from './practice.js';
+import { bindModePicker } from './chordflow.js';
 import { initKnowledge } from './map/index.js';
 
 const $ = id => document.getElementById(id);
@@ -62,7 +63,8 @@ async function init() {
   mandala.nowEl = $('wheel-now');
   mandala.histCanvas = $('wheel-hist');
   let shape = null;
-  const chords = new ChordView($('chord'), c => { mandala.setChord(c); if (c && c.src === 'you') { track.addChord(c); shape && shape.addChord(c); } });
+  let practice = null;
+  const chords = new ChordView($('chord'), c => { mandala.setChord(c); if (c && c.src === 'you') { track.addChord(c); shape && shape.addChord(c); practice && practice.flow.heard(c); } });
   const views = [spec, trail, ot];
   const chordsOn = saved.wheelChords ?? true;
   $('chords-on').checked = chordsOn;
@@ -313,12 +315,16 @@ async function init() {
   initFeedback();
 
   // ---- practice: a clickable neck and keyboard with questions ----
-  const practice = new Practice($('practice'));
+  practice = new Practice($('practice'));
+  bindModePicker($('mode-pick'), practice.flow, $('raga'));
+  // choosing a mode shows it: open Practice on chord flow
+  $('mode-pick').addEventListener('change', () => { if (!practice.isOpen()) practice.open(true); if (practice.mode !== 'chords') practice.setMode('chords'); });
   $('practice-toggle').onclick = () => practice.open(!practice.isOpen());
   // ---- knowledge map: its own screen, and ◆ Map on every screen ----
   const km = initKnowledge({ songPanel });
   $('map-toggle').onclick = () => (km.map.isOpen() ? km.map.close() : km.map.open().catch(e => status('The map could not open: ' + e.message)));
   $('map-capture').onclick = () => km.capture.open();
+  practice.flow.setKnowledge(km);
 
   if (!listening) status('Press Start listening, then play. The space bar marks sam; F D S or J K L tap low, ring and click.');
 }

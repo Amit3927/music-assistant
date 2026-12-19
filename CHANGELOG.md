@@ -2,6 +2,14 @@
 
 Update with `.\.venv\Scripts\python.exe -m app.update` (see README, "Updating to a new build"). Your `data\` folder is never touched.
 
+## Build 26 (2026-12-19): chord flow
+- Practice → **chord flow**: the seven chords of any thaat at fixed places: away on the left, home in the middle, pull on the right. Names as Sa Re Ga, C Dm, I ii V, or all at once.
+- **mode** in the top bar: pick a thaat by its Western mode name (Dorian · Kafi, Lydian · Kalyan, …) or let it follow the raga. It opens chord flow.
+- Tap a chord (or press 1–7) to hear it and add it to your loop. Hints show where each chord likes to go next and why (which swara leans a half step into which), and the feeling it tends to carry (a rasa you can re-tag).
+- **App plays** loops it with a strum or keys at your pace. **You lead** waits for you to tap or strum the lit chord (the mic counts when listening and chords are on). **By ear** plays home, then a chord: find where it lives.
+- **Shapes and moves**: one playable shape on the neck (open, middle or high), the next chord's shape as rings, and a line on each string for where that finger goes; on the keys, the three notes and where each slides. "Every place" shows all the spots instead.
+- Paths people walk, "hear your loop in" any thaat (what changes and why), the chord's shape on the 12-swara circle, saved loops, and ◆ Map to keep a loop on your knowledge map, linked to its thaat.
+
 ## Build 25 (2026-12-16): first packaged release
 - One-command upgrade from a downloaded ZIP (`python -m app.update`). It backs up the current code, keeps `data\` and `.venv\`, installs packages only when they changed, checks the new build starts and puts the old one back if it doesn't. `--rollback` goes back a build.
 - The map's database records its own version, so later builds can upgrade it in place without losing anything.

@@ -6,6 +6,7 @@
 import { animate } from './bus.js';
 import { state, onSettings, SWARA } from './music.js';
 import { TUNINGS } from './fretboard.js';
+import { ChordFlow } from './chordflow.js';
 import { MODES, swaraOf, octaveOf, swaraLabel, nameOf, stepWords, makeQuestion, matches, Tally, KEYMAP, westernOf } from './practice-model.js';
 
 const $ = (sel, root) => root.querySelector(sel);
@@ -117,7 +118,8 @@ export class Practice {
     this.root.classList.toggle('hidden', !on);
     document.body.classList.toggle('has-max', on);
     if (on) { this.dirty = true; this.syncControls(); if (!this.q) this.setMode(this.mode); }
-    else if (this.droneOn) { this.droneOn = false; this.voice.drone(false); this.syncControls(); }
+    else { this.flow.stop(); if (this.droneOn) { this.droneOn = false; this.voice.drone(false); this.syncControls(); } }
+    if (on && this.mode === 'chords') this.flow.refresh();
   }
 
   build() {
@@ -138,6 +140,7 @@ export class Practice {
         <label>frets <select class="pr-frets">${Object.keys(FRET_SETS).map(k => `<option>${k}</option>`).join('')}</select></label>
         <span class="muted pr-where"></span>
       </div>
+      <div class="pr-flow hidden"></div>
       <div class="pr-ask">
         <div class="pr-q"></div>
         <div class="pr-btns">
@@ -152,6 +155,7 @@ export class Practice {
       <canvas class="pr-keys"></canvas>
       <div class="pr-hist"></div>`;
     this.g = $('.pr-guitar', this.root); this.k = $('.pr-keys', this.root);
+    this.flow = new ChordFlow($('.pr-flow', this.root), this);
     this.g.addEventListener('pointerdown', e => this.clickGuitar(e));
     this.k.addEventListener('pointerdown', e => this.clickKeys(e));
     for (const c of [this.g, this.k]) new ResizeObserver(() => (this.dirty = true)).observe(c);
@@ -178,6 +182,11 @@ export class Practice {
     $('.pr-anyoct', this.root).checked = this.anyOctave;
     $('.pr-showraga', this.root).checked = this.showRaga;
     $('.pr-frets', this.root).value = this.frets;
+    const flow = this.mode === 'chords';
+    for (const sel of ['.pr-ask', '.pr-answers', '.pr-hist']) $(sel, this.root).classList.toggle('pr-off', flow);
+    for (const sel of ['.pr-ragaonly', '.pr-anyoct']) $(sel, this.root).closest('label').classList.toggle('hidden', flow);
+    $('.pr-flow', this.root).classList.toggle('hidden', !flow);
+    this.root.classList.toggle('pr-chords', flow);
     this.g.classList.toggle('hidden', this.inst === 'keys');
     this.k.classList.toggle('hidden', this.inst === 'guitar');
     $('.pr-where', this.root).textContent = `Sa = ${westernOf(this.saMidi())} · ${state.raga} · ${this.tuning()} · keys: A W S E D F T G Y H U J K from Sa`;
@@ -185,10 +194,12 @@ export class Practice {
   }
 
   setMode(m) {
+    if (this.mode === 'chords' && m !== 'chords') { this.flow.stop(); this.lightChord(null); }
     this.mode = m; localStorage.setItem('practice.mode', m);
     this.tally.reset(); this.history = [];
     this.syncControls();
     this.next();
+    if (m === 'chords') this.flow.refresh();
   }
 
   pool() { return this.ragaOnly && state.allowed.size >= 2 ? [...state.allowed].sort((a, b) => a - b) : [...Array(12).keys()]; }
@@ -214,7 +225,8 @@ export class Practice {
     this.reveal = null; this.flashes = []; this.picked = null;
     if (this.q && this.q.mode !== 'explore' && this.q.mode !== 'walk' && !this.q.done && this.q.tries) this.tally.add(false);
     const prev = this.q && this.q.target;
-    this.q = makeQuestion(this.mode, { pool: this.pool(), saMidi: this.saMidi(), range: this.range(), avoid: prev });
+    // chord flow uses the instruments the way explore does
+    this.q = this.mode === 'chords' ? { mode: 'explore' } : makeQuestion(this.mode, { pool: this.pool(), saMidi: this.saMidi(), range: this.range(), avoid: prev });
     this.q.tries = 0;
     if (this.mode === 'name') {
       // light one place on the instrument that's showing
@@ -359,6 +371,7 @@ export class Practice {
     if (!this.isOpen()) return;
     if (e.target.closest && e.target.closest('input, textarea, select')) return;
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    if (e.key !== 'Escape' && this.flow.key(e)) { e.stopPropagation(); e.preventDefault(); return; }
     const k = e.key.toLowerCase();
     let used = true;
     if (k === 'escape') this.open(false);
@@ -387,11 +400,18 @@ export class Practice {
   look(mi) {
     const sa = this.saMidi(), idx = swaraOf(mi, sa), q = this.q;
     const quiz = q && q.mode !== 'explore' && !(q.done && q.mode !== 'walk');
-    const inRaga = state.allowed.has(idx);
+    // chord flow shows the thaat's notes instead of the raga's
+    const inRaga = this.mode === 'chords' ? this.flow.thaat().notes.includes(idx) : state.allowed.has(idx);
     const r = this.reveal;
     const revealed = (r && (r.exact ? r.notes.includes(mi) : idx === r.swara)) || !!(q && q.walked && q.walked.has(mi));
-    return { idx, oct: octaveOf(mi, sa), inRaga, quiz, revealed, isSa: idx === 0 };
+    const lit = this.chordLit && this.mode === 'chords' && !this.shape;
+    return { idx, oct: octaveOf(mi, sa), inRaga, quiz, revealed: revealed || !!(lit && this.chordLit.tones.includes(idx)), chordTone: !!(lit && this.chordLit.tones.includes(idx)), chordRoot: !!(lit && this.chordLit.root === idx), isSa: idx === 0 };
   }
+
+  // chord flow: light every place the chord's notes live, its root in blue
+  lightChord(ch) { this.chordLit = ch ? { tones: ch.tones, root: ch.root } : null; this.dirty = true; }
+  // chord flow: one playable shape (filled) and the next chord's shape (rings), with each finger's move
+  showShape(info) { this.shape = info && info.g ? info : info && info.k ? { ...info, g: null } : null; this.dirty = true; }
 
   label(mi) {
     const sa = this.saMidi();
@@ -448,10 +468,63 @@ export class Practice {
       const mi = open[s] + n, x = cx(n), y = sy(s);
       const L = this.look(mi);
       const lit = q && q.mode === 'name' && q.place && q.place.inst === 'g' && q.place.s === s && q.place.n === n;
-      const start = q && q.mode === 'steps' && mi === q.start;
+      const start = (q && q.mode === 'steps' && mi === q.start) || L.chordRoot;
       this.drawDot(ctx, x, y, rad, mi, L, lit, start);
     }
+    if (this.mode === 'chords' && this.shape && this.shape.g) this.drawGuitarShape(ctx, G, rad, open);
     for (const f of this.flashes) if (f.inst === 'g') this.drawFlash(ctx, cx(f.n), sy(f.s), rad, f, now);
+  }
+
+  // the chord's shape filled, the next one as rings, and a line along each string for the finger's move
+  drawGuitarShape(ctx, G, rad, open) {
+    const S = this.shape, { cx, sy, fx, frets } = G, sa = this.saMidi();
+    const X = n => cx(Math.min(n, frets));
+    ctx.save();
+    ctx.fillStyle = 'rgba(7,7,13,0.55)'; ctx.fillRect(0, 0, G.nx1 + 20, G.ny1 + 30);   // quiet the other places
+    // moves along each string
+    if (S.gMoves) for (const m of S.gMoves) {
+      if (!m || m.from == null || m.to == null) continue;
+      const y = sy(m.s);
+      if (m.kind === 'stays') continue;
+      const x1 = X(m.from), x2 = X(m.to);
+      ctx.strokeStyle = m.kind === 'steps' ? 'rgba(255,231,160,0.85)' : 'rgba(255,138,152,0.85)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(x1, y); ctx.quadraticCurveTo((x1 + x2) / 2, y - rad * 1.6, x2, y); ctx.stroke();
+      const dir = Math.sign(x2 - x1) || 1;
+      ctx.beginPath(); ctx.moveTo(x2 - dir * rad - dir * 2, y - 2); ctx.lineTo(x2 - dir * rad - dir * 9, y - 7); ctx.lineTo(x2 - dir * rad - dir * 9, y + 3); ctx.fill();
+      ctx.fillStyle = '#ffe7a0'; ctx.font = '600 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
+      ctx.fillText(`${m.d > 0 ? '+' : ''}${m.d}`, (x1 + x2) / 2, y - rad * 0.9);
+    }
+    // barre
+    const g = S.g;
+    if (g.barre) {
+      const ss = g.frets.map((f, s) => (f === g.barre ? s : -1)).filter(s => s >= 0);
+      ctx.fillStyle = S.fill + '88';
+      const x = X(g.barre), y0 = sy(Math.max(...ss)), y1 = sy(Math.min(...ss));
+      ctx.beginPath(); ctx.roundRect(x - rad * 0.55, y0 - rad * 0.55, rad * 1.1, y1 - y0 + rad * 1.1, rad * 0.55); ctx.fill();
+    }
+    // the next shape: rings
+    if (S.gNext) S.gNext.frets.forEach((f, s) => {
+      if (f == null) return;
+      ctx.strokeStyle = S.fillNext; ctx.lineWidth = 2.5; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.arc(X(f), sy(s), rad + 4, 0, 7); ctx.stroke(); ctx.setLineDash([]);
+    });
+    // this shape: filled, root in blue, silent strings crossed at the nut
+    g.frets.forEach((f, s) => {
+      const y = sy(s);
+      if (f == null) {
+        ctx.strokeStyle = '#ff8a98'; ctx.lineWidth = 2; const x = G.cx(0), k = 6;
+        ctx.beginPath(); ctx.moveTo(x - k, y - k); ctx.lineTo(x + k, y + k); ctx.moveTo(x + k, y - k); ctx.lineTo(x - k, y + k); ctx.stroke();
+        return;
+      }
+      const mi = open[s] + f, idx = swaraOf(mi, sa), x = X(f);
+      const stays = S.gMoves && S.gMoves[s] && S.gMoves[s].kind === 'stays';
+      ctx.fillStyle = idx === S.cur.root ? '#6fb6ff' : S.fill;
+      ctx.beginPath(); ctx.arc(x, y, rad + 1, 0, 7); ctx.fill();
+      if (stays) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(x, y, rad + 4, 0, 7); ctx.stroke(); }
+      ctx.fillStyle = '#0a0a12'; ctx.font = `700 ${Math.max(9, rad * 0.8)}px system-ui`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(this.names === 'western' ? westernOf(mi).replace(/-?\d+$/, '') : SWARA[idx], x, y + 0.5);
+    });
+    ctx.restore();
   }
 
   drawDot(ctx, x, y, rad, mi, L, lit, start) {
@@ -466,7 +539,7 @@ export class Practice {
       return;
     }
     if (L.revealed || start) {
-      ctx.fillStyle = start ? '#6fb6ff' : '#47d1c3';
+      ctx.fillStyle = start ? '#6fb6ff' : L.chordTone ? '#ffcf7a' : '#47d1c3';
       ctx.beginPath(); ctx.arc(x, y, rad + 1, 0, 7); ctx.fill();
     } else if (explore && this.showRaga && !L.inRaga) {
       ctx.strokeStyle = '#ff465a66'; ctx.lineWidth = 1.2; const k = rad * 0.35;
@@ -519,12 +592,12 @@ export class Practice {
     const drawKey = (mi, p) => {
       const L = this.look(mi);
       const lit = q && q.mode === 'name' && q.place && q.place.inst === 'k' && q.place.mi === mi;
-      const start = q && q.mode === 'steps' && mi === q.start;
+      const start = (q && q.mode === 'steps' && mi === q.start) || L.chordRoot;
       const y1 = p.black ? K.top + K.bh : K.bot;
       let fill = p.black ? '#191922' : '#d9d6cc';
       if (explore && this.showRaga && L.inRaga) fill = p.black ? '#1f5d56' : '#bfe8e2';
       if (explore && this.showRaga && !L.inRaga) fill = p.black ? '#121218' : '#8f8c86';
-      if (L.revealed) fill = '#47d1c3';
+      if (L.revealed) fill = L.chordTone ? '#ffcf7a' : '#47d1c3';
       if (start) fill = '#6fb6ff';
       if (lit) fill = '#ffd166';
       ctx.fillStyle = fill; ctx.fillRect(p.x + 1, K.top, p.w - 2, y1 - K.top);
@@ -545,6 +618,7 @@ export class Practice {
     // the three saptaks under the keys
     ctx.fillStyle = '#6a6a84'; ctx.font = '10px system-ui'; ctx.textAlign = 'left';
     [['mandra (low)', sa - 12], ['madhya (middle)', sa], ['taar (high)', sa + 12]].forEach(([t, mi]) => { const p = K.pos.get(mi); if (p) ctx.fillText(t, p.x + 3, h - 7); });
+    if (this.mode === 'chords' && this.shape && this.shape.k) this.drawKeyShape(ctx, K);
     for (const f of this.flashes) if (f.inst === 'k') {
       const p = K.pos.get(f.mi); if (!p) continue;
       const a = Math.max(0, 1 - (now - f.t0) / 1400);
@@ -552,6 +626,33 @@ export class Practice {
       ctx.strokeRect(p.x + 2, K.top + 1, p.w - 4, (p.black ? K.bh : K.bot - K.top) - 2);
       ctx.globalAlpha = 1;
     }
+  }
+
+  // keys: this chord's notes filled, the next chord's outlined, an arc from each note to where it goes
+  drawKeyShape(ctx, K) {
+    const S = this.shape, sa = this.saMidi();
+    const box = mi => { const p = K.pos.get(mi); if (!p) return null; const y1 = p.black ? K.top + K.bh : K.bot; return { ...p, y1 }; };
+    ctx.save();
+    if (S.kNext) for (const mi of S.kNext) {
+      const b = box(mi); if (!b) continue;
+      ctx.strokeStyle = S.fillNext; ctx.lineWidth = 3; ctx.setLineDash([5, 3]);
+      ctx.strokeRect(b.x + 3, K.top + 3, b.w - 6, b.y1 - K.top - 6); ctx.setLineDash([]);
+    }
+    for (const mi of S.k) {
+      const b = box(mi); if (!b) continue;
+      ctx.fillStyle = swaraOf(mi, sa) === S.cur.root ? '#6fb6ffcc' : S.fill + 'cc';
+      ctx.fillRect(b.x + 2, K.top + 26, b.w - 4, Math.max(8, b.y1 - K.top - 62));
+    }
+    if (S.kMoves) for (const m of S.kMoves) {
+      const a = box(m.from), b = box(m.to); if (!a || !b) continue;
+      const xa = a.x + a.w / 2, xb = b.x + b.w / 2, y = K.top + 4;
+      if (m.d === 0) { ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(xa, y + 6, 4, 0, 7); ctx.fill(); continue; }
+      ctx.strokeStyle = Math.abs(m.d) <= 2 ? 'rgba(255,231,160,0.9)' : 'rgba(255,138,152,0.9)'; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(xa, y + 6); ctx.quadraticCurveTo((xa + xb) / 2, y - 4 + 22, xb, y + 6); ctx.stroke();
+      ctx.fillStyle = '#ffe7a0'; ctx.font = '600 10px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'top';
+      ctx.fillText(`${m.d > 0 ? '+' : ''}${m.d}`, (xa + xb) / 2, y + 16);
+    }
+    ctx.restore();
   }
 
   clickGuitar(e) {

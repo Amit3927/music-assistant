@@ -136,6 +136,14 @@ The **Pattern** panel shows how a piece is built, cycle by cycle (avartan by ava
 - **Marks**: drag across the grid to mark a stretch, name it and give it a colour. Marks are saved with the song (`data/library/<song>/pattern_user.json`; live marks in `data/pattern/`) and listed on the right; ⟲ loops that stretch.
 - **Fixing the kit**: which kit piece a hit is gets guessed from where it sits in pitch, how noisy or pitched it is and how long it rings, so close pieces get mixed up. Right-click a dot to move it to the right piece or remove it; shift-click an empty cell to add one. Your fixes are saved too. The kit comes from the drums stem when the song was split, otherwise from the full mix (less clear).
 
+## Chord flow (Practice → chord flow)
+
+The seven chords of a thaat sit at fixed places: **away** on the left (Ma, Re), **home** in the middle (Sa, with its shadows Ga and Dha), **pull** on the right (Pa, Ni). Arrows show where the chord you are on likes to go next; the hints say why (a swara a half step from a note of the next chord leans into it). Name chords as Sa Re Ga, C Dm, I ii V or all; pick the thaat with **mode** in the top bar or the thaat box.
+
+- Tap chords or press **1**–**7** to hear them and build a loop; **Backspace** takes the last one off. **Space** = app plays, **L** = you lead (tap, press, or strum it with listening and chords on), **E** = by ear (**R** hears it again).
+- **Shapes and moves** puts one playable shape on the neck and keys, the next chord as rings, and the move of each finger and note between them.
+- **Hear your loop in** replays the loop in another thaat and says what changed. Feelings are rasa tendencies, not rules: re-tag any chord in the panel on the right.
+
 ## Practice (no guitar needed)
 
 The **Practice** button at the top opens a guitar neck and a keyboard you play with the mouse, or with the computer keys (A W S E D F T G Y H U J K go up from Sa). Everything uses the Sa, raga and tuning chosen at the top. Notes sound as a plucked string or a soft key; **tanpura** adds a Sa–Pa drone so you hear each note against Sa.
