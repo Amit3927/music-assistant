@@ -17,6 +17,7 @@ import { ChordView } from './chords.js';
 import { PatternView } from './pattern.js';
 import { Fretboard, TUNINGS } from './fretboard.js';
 import { Practice } from './practice.js';
+import { bindModePicker } from './chordflow.js';
 import { initKnowledge } from './map/index.js';
 import { initDashboard } from './dashboard.js';
 
@@ -46,6 +47,7 @@ onError(msg => {
 async function init() {
   const st = await api('/api/status');
   document.querySelector('.brand').title = st.version;
+  $('sheet-ver').textContent = st.version;
   document.querySelector('.brand').insertAdjacentHTML('beforeend', ` <span class="muted small">${st.version}</span>`);
   await loadBands(48000);
 
@@ -63,7 +65,8 @@ async function init() {
   mandala.nowEl = $('wheel-now');
   mandala.histCanvas = $('wheel-hist');
   let shape = null;
-  const chords = new ChordView($('chord'), c => { mandala.setChord(c); if (c && c.src === 'you') { track.addChord(c); shape && shape.addChord(c); } });
+  let practice = null;
+  const chords = new ChordView($('chord'), c => { mandala.setChord(c); if (c && c.src === 'you') { track.addChord(c); shape && shape.addChord(c); practice && practice.flow.heard(c); } });
   const views = [spec, trail, ot];
   const chordsOn = saved.wheelChords ?? true;
   $('chords-on').checked = chordsOn;
@@ -305,10 +308,14 @@ async function init() {
   initFeedback();
 
   // ---- practice: a clickable neck and keyboard with questions ----
-  const practice = new Practice($('practice'));
+  practice = new Practice($('practice'));
+  bindModePicker($('mode-pick'), practice.flow, $('raga'));
+  // choosing a mode shows it: open Practice on chord flow
+  $('mode-pick').addEventListener('change', () => { if (!practice.isOpen()) practice.open(true); if (practice.mode !== 'chords') practice.setMode('chords'); });
   // ---- knowledge map: its own screen, and ◆ Map on every screen ----
   const km = initKnowledge({ songPanel });
   $('map-capture').onclick = () => km.capture.open();
+  practice.flow.setKnowledge(km);
 
   // ---- build 27: screens you add and remove, layouts, settings sheet, Ctrl+K, help line ----
   initDashboard({ practice, km, api });

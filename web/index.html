@@ -17,6 +17,7 @@
     <label>Sa <select id="sa"></select></label>
     <select id="octave" title="Octave of Sa"><option value="2">low</option><option value="3" selected>mid</option><option value="4">high</option></select>
     <label>raga <select id="raga"></select></label>
+    <label title="the parent scale chord flow builds its chords from: a thaat, which is a Western mode with Sa as its start">mode <select id="mode-pick"></select></label>
   </div>
   <button id="record" class="btn rec" title="Recording. Click to stop and save."><span class="dot"></span><span id="rectime"></span></button>
   <nav class="tabs" id="tabs">
@@ -24,7 +25,7 @@
     <button data-s="practice" id="practice-toggle" title="A clickable neck and keyboard to test what you know, without playing">Practice</button>
     <button data-s="map" id="map-toggle" title="Your knowledge map">Knowledge map</button>
   </nav>
-  <button id="map-capture" class="cap map-capture-btn" title="Keep this moment on your knowledge map (M key)"><i class="d"></i>Map</button>
+  <button id="map-capture" class="cap map-capture-btn" title="Keep this moment on your knowledge map (M key)"><i class="d"></i><span class="t">Map</span></button>
   <button id="menu" class="ib" aria-label="Settings and tools" title="Mic, notes, tuner, songs, record, feedback. Ctrl+K finds anything."><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
 
@@ -35,7 +36,7 @@
 </div>
 
 <aside id="sheet" class="sheet hidden" aria-label="Settings and tools">
-  <div class="sheet-head"><b>Settings and tools</b><button class="pb" id="sheet-close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <div class="sheet-head"><b>Settings and tools <span id="sheet-ver" class="muted small"></span></b><button class="pb" id="sheet-close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   <div class="grp">Listening</div>
   <div class="row"><span>Microphone</span><select id="device" title="Microphone"></select></div>
   <div class="row"><span>Gate</span><input id="gate" type="range" min="-90" max="-20" value="-58" title="Sounds quieter than this are ignored"></div>
