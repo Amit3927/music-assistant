@@ -2,6 +2,14 @@
 
 Update with `.\.venv\Scripts\python.exe -m app.update` (see README, "Updating to a new build"). Your `data\` folder is never touched.
 
+## Build 30 (2026-12-19): guitar map, zoom in and see why
+- A seek bar over the whole song: drag its window to scroll, drag the window's edges to zoom, or pick 10 s, 30 s, 1 min or whole. It follows the song while it plays.
+- Chords you can read: only held chords get a name; quick passing chords hide behind a switch. Every change says what it does: → away, → pull, ✓ resolves home.
+- Connections: a line runs through each phrase with every step named (step, skip, a fifth, octave). Filled notes belong to the chord under them, outlined notes lean outside it, and each chord's own notes are tinted behind it.
+- **What's happening** at the playhead: part, chord and its job, the note (fret, role, inside the chord or not), which phrase and which play of it, the tension, in one sentence.
+- **The story** of the stretch you're looking at: every chord change, phrase start and landing on Sa. Click one to go there.
+- Cleaner from real stems: blips, very quiet notes and strays far from the playing are dropped; chords are voted over about 4 s; a phrase played again with a note or two changed now counts as the same phrase.
+
 ## Build 29 (2026-12-19): one play bar, and choose your screens in one place
 - A play bar under the top bar, on every screen: pick a song (or Load a song…), play and pause (**Space** while a song is open), jump 5 s (**← →**), and a seek bar with the song's parts on top and its chords below, coloured by job. Hover it for the time, part and chord.
 - Loop a stretch by shift-dragging on the bar, or with **[** and **]**. Slow to 50% or 75% without changing the pitch (it plays your loop, or the next minute).

@@ -69,3 +69,22 @@ def test_chord_jobs():
     assert guitarmap.chord_job((0, 3, 7), home)[0] == "home"
     assert guitarmap.chord_job((3, 7, 10), home)[0] == "near home"     # F shares ga and Pa
     assert guitarmap.chord_job((2, 7, 11), home)[0] == "pull"          # holds Ni, a half step under Sa
+
+
+def test_clean_notes_drops_blips_and_strays():
+    notes = [{"t": i * 0.5, "d": 0.3, "s": s, "m": 50 + s, "loud": -20.0} for i, s in enumerate([0, 2, 3, 2, 0, 7, 5, 3, 2, 0] * 4)]
+    notes += [{"t": 29.0, "d": 0.03, "s": 4, "m": 54, "loud": -20.0},      # a blip
+              {"t": 29.5, "d": 0.3, "s": 40, "m": 90, "loud": -20.0},      # far above everything
+              {"t": 30.0, "d": 0.3, "s": 2, "m": 52, "loud": -70.0}]      # too quiet
+    kept = guitarmap.clean_notes(notes)
+    assert len(kept) == 40 and all(n["s"] <= 7 for n in kept)
+
+
+def test_short_chords_are_passing(tmp_path):
+    analyse_track(song([1, 2, 1, 2, 3, 3]), tmp_path, "guitar")
+    meta = {"tracks": ["guitar"], "analysis": {"sr": SR, "hop": 1024}, "sa": {"guitar": 2}}
+    r = guitarmap.analyse_song(tmp_path, meta)
+    held = [c for c in r["chords"] if not c["passing"]]
+    assert held and all(c["d"] >= guitarmap.HELD for c in held)
+    assert all(c["d"] < guitarmap.HELD for c in r["chords"] if c["passing"])
+    assert all(o["k"] < next(p["count"] for p in r["phrases"] if p["id"] == o["p"]) for o in r["occurrences"] if o["p"])

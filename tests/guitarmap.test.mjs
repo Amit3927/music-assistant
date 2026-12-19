@@ -13,3 +13,8 @@ assert.deepEqual(rollRange([{ s: 3 }, { s: 15 }]), [0, 15]);
 assert.deepEqual(rollRange([{ s: -5 }, { s: 7 }]), [-5, 12]);
 assert.equal(tensionAt([0, 0.5, null], 0.5, 0.5), 0.5); assert.equal(tensionAt([0], 0.5, 9), null);
 console.log('guitarmap: all passed');
+import { stepWords, moveWords, clampWindow } from '../web/js/guitarmap-model.js';
+assert.equal(stepWords(2), '↑ step'); assert.equal(stepWords(-3), '↓ skip'); assert.equal(stepWords(7), '↑ a fifth'); assert.equal(stepWords(-12), '↓ octave');
+assert.equal(moveWords('pull', 'home'), '✓ resolves home'); assert.equal(moveWords('home', 'away'), '→ away');
+assert.deepEqual(clampWindow(-5, 30, 400), [0, 30]); assert.deepEqual(clampWindow(390, 30, 400), [370, 30]); assert.deepEqual(clampWindow(10, 2, 400), [10, 6]);
+console.log('guitarmap round 2: all passed');

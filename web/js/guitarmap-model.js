@@ -78,3 +78,27 @@ export function tensionAt(curve, step, t) {
   const i = Math.round(t / step);
   return curve[i] ?? null;
 }
+
+// the step between two notes of a phrase, in plain words
+export function stepWords(d) {
+  const a = Math.abs(d), dir = d > 0 ? '↑' : '↓';
+  if (a === 0) return 'same';
+  if (a <= 2) return `${dir} step`;
+  if (a <= 4) return `${dir} skip`;
+  if (a === 5) return `${dir} a fourth`;
+  if (a === 7) return `${dir} a fifth`;
+  if (a === 12) return `${dir} octave`;
+  return `${dir} leap`;
+}
+
+// what a chord change does, from the job of the chord before to the job of the next
+export function moveWords(from, to) {
+  if (to === 'home') return from === 'pull' ? '✓ resolves home' : '→ home';
+  return `→ ${to}`;
+}
+
+// the visible window [start, width] kept inside the song, never narrower than `min` seconds
+export function clampWindow(start, width, duration, min = 6) {
+  const w = Math.max(min, Math.min(duration, width));
+  return [Math.max(0, Math.min(duration - w, start)), w];
+}
