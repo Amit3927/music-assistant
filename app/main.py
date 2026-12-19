@@ -27,7 +27,7 @@ WEB = ROOT / "web"
 DATA = Path(os.environ.get("MUSIC_ASSISTANT_DATA", ROOT / "data"))
 DATA.mkdir(parents=True, exist_ok=True)
 
-VERSION = "2026-12-19 build 27"
+VERSION = "2026-12-19 build 28"
 app = FastAPI(title="Music Assistant")
 
 
@@ -390,6 +390,23 @@ def pattern_song(sid: str):
         import traceback
         traceback.print_exc()
         raise HTTPException(500, f"Couldn't work out the pattern: {e}")
+
+
+@app.get("/api/library/{sid}/guitarmap")
+def guitarmap_song(sid: str, track: str | None = None, sa: int | None = None):
+    from . import guitarmap
+    folder = _song_folder(sid)
+    meta = library.get(sid)
+    if meta.get("state") != "ready":
+        raise HTTPException(400, "The song is still being prepared.")
+    try:
+        return guitarmap.analyse_song(folder, meta, track, sa)
+    except KeyError:
+        raise HTTPException(404, "That track isn't in this song.")
+    except Exception as e:
+        import traceback
+        traceback.print_exc()
+        raise HTTPException(500, f"Couldn't map the guitar: {e}")
 
 
 @app.get("/api/library/{sid}/pattern/user")

@@ -15,6 +15,7 @@ import { initFeedback } from './feedback.js';
 import { Tuner } from './tuner.js';
 import { ChordView } from './chords.js';
 import { PatternView } from './pattern.js';
+import { GuitarMap } from './guitarmap.js';
 import { Fretboard, TUNINGS } from './fretboard.js';
 import { Practice } from './practice.js';
 import { bindModePicker } from './chordflow.js';
@@ -300,6 +301,9 @@ async function init() {
 
   // ---- pattern analyser ----
   new PatternView($('pattern'), songPanel);
+
+  // ---- guitar map: the whole song's guitar in one picture ----
+  new GuitarMap($('gmap'), songPanel);
 
   // ---- tuner and feedback ----
   new Tuner($('tuner-panel'));

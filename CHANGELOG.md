@@ -2,6 +2,14 @@
 
 Update with `.\.venv\Scripts\python.exe -m app.update` (see README, "Updating to a new build"). Your `data\` folder is never touched.
 
+## Build 28 (2026-12-19): guitar map
+- A new screen, **Guitar map**, on the "Study a song" layout (or add it from **+ Screens**). Open a song and it maps the guitar stem over the whole song in one picture.
+- Every note on a swara ladder (swaras, Western or both), Sa rows lit as home, ◆ where a phrase lands on Sa.
+- Phrases that come back are grouped; pick one to see arcs joining every time it plays, its notes with the fret for each and that note's job, and "loop it" to loop the next play with A and B.
+- Chords the guitar makes, coloured by job: home, near home, away, pull. What each note and each chord does in this song, how often, and where it usually goes next.
+- Parts of the song that sound alike, lettered A, B, C, and a tension curve: how far the guitar sits from Sa and how hard its notes lean.
+- Click anywhere on the picture to jump there; the white line follows the song.
+
 ## Build 27 (2026-12-19): a calm dashboard you arrange yourself
 - The top bar keeps only Start listening, the level, Sa and raga, the Dashboard / Practice / Knowledge map tabs, ◆ Map and ☰. Mic, gate, names, tuner, songs, record, freeze and feedback are in the ☰ sheet.
 - Screens: hide any with ✕, bring them back from **+ Screens**, drag a title to move, drag the corner to resize. Hidden screens stop drawing.

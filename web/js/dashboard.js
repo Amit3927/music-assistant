@@ -13,14 +13,15 @@ export const SCREENS = {
   trail: { t: 'Raga map', s: 'the raga on your neck, or as lanes', w: 7, h: 7 },
   track: { t: 'Your track', s: 'steps between notes, moves between chords', w: 12, h: 8 },
   pattern: { t: 'Pattern', s: 'every piece of the kit, one lane each', w: 12, h: 12 },
+  gmap: { t: 'Guitar map', s: 'the whole song\'s guitar: notes, phrases, loops, chords', w: 12, h: 14 },
   rhythm: { t: 'Song shape', s: 'one row per instrument, or 3D', w: 12, h: 11 },
   overtones: { t: 'Overtones', s: 'strength of each partial', w: 6, h: 4 },
   guide: { t: 'Noticed', s: 'observations, never grades', w: 6, h: 4 },
 };
 const BUILT_IN = {
   'Play': [['spec', 8, 6], ['now', 4, 6], ['mandala', 5, 7], ['trail', 7, 7]],
-  'Study a song': [['rhythm', 8, 9], ['guide', 4, 9], ['pattern', 12, 12], ['track', 6, 8], ['spec', 6, 8]],
-  'Everything': [['spec', 8, 5], ['now', 4, 5], ['trail', 7, 7], ['mandala', 5, 7], ['track', 12, 8], ['pattern', 12, 12], ['rhythm', 12, 11], ['overtones', 6, 4], ['guide', 6, 4]],
+  'Study a song': [['gmap', 12, 14], ['rhythm', 8, 9], ['guide', 4, 9], ['pattern', 12, 12], ['track', 6, 8], ['spec', 6, 8]],
+  'Everything': [['spec', 8, 5], ['now', 4, 5], ['trail', 7, 7], ['mandala', 5, 7], ['track', 12, 8], ['pattern', 12, 12], ['gmap', 12, 14], ['rhythm', 12, 11], ['overtones', 6, 4], ['guide', 6, 4]],
 };
 const copy = o => JSON.parse(JSON.stringify(o));
 
