@@ -46,7 +46,7 @@
 <script type="module">
 import { state, RAGAS, WESTERN, setRaga, settingsChanged } from './js/music.js';
 import { Practice } from './js/practice.js';
-import { THAATS, MODE_OF } from './js/chordflow-model.js';
+import { bindModePicker } from './js/chordflow.js';
 const $ = id => document.getElementById(id);
 $('sa').innerHTML = WESTERN.map((n, i) => `<option value="${i}">${n}</option>`).join('');
 $('raga').innerHTML = Object.keys(RAGAS).map(r => `<option>${r}</option>`).join('');
@@ -54,14 +54,8 @@ setRaga('Bilawal'); state.saPc = 4;
 $('sa').value = state.saPc; $('raga').value = state.raga;
 $('sa').onchange = e => { state.saPc = +e.target.value; settingsChanged(); };
 $('raga').onchange = e => { setRaga(e.target.value); settingsChanged(); };
-// modes: every thaat with its Western name, plus "from the raga"
-$('mode').innerHTML = '<option value="raga">from the raga</option>' + THAATS.map(t => `<option value="${t.name}">${MODE_OF[t.name] ? MODE_OF[t.name].split(' ')[0] + ' · ' : ''}${t.name}</option>`).join('');
 const p = new Practice($('practice'));
-const setThaat = p.flow.setThaat.bind(p.flow);
-p.flow.setThaat = (name, lens) => { setThaat(name, lens); $('mode').value = name; };
-$('mode').value = p.flow.thaatPick;
-$('mode').onchange = e => p.flow.setThaat(e.target.value, true);
-$('raga').addEventListener('change', () => { if (p.flow.thaatPick !== 'raga') p.flow.setThaat('raga', true); });
+bindModePicker($('mode'), p.flow, $('raga'));
 p.open(true);
 p.setMode('chords');
 </script>

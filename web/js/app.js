@@ -17,6 +17,7 @@ import { ChordView } from './chords.js';
 import { PatternView } from './pattern.js';
 import { Fretboard, TUNINGS } from './fretboard.js';
 import { Practice } from './practice.js';
+import { bindModePicker } from './chordflow.js';
 import { initKnowledge } from './map/index.js';
 
 const $ = id => document.getElementById(id);
@@ -315,6 +316,9 @@ async function init() {
 
   // ---- practice: a clickable neck and keyboard with questions ----
   practice = new Practice($('practice'));
+  bindModePicker($('mode-pick'), practice.flow, $('raga'));
+  // choosing a mode shows it: open Practice on chord flow
+  $('mode-pick').addEventListener('change', () => { if (!practice.isOpen()) practice.open(true); if (practice.mode !== 'chords') practice.setMode('chords'); });
   $('practice-toggle').onclick = () => practice.open(!practice.isOpen());
   // ---- knowledge map: its own screen, and ◆ Map on every screen ----
   const km = initKnowledge({ songPanel });

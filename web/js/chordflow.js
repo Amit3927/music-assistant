@@ -24,6 +24,18 @@ const NAME_STYLES = { swara: 'Sa Re Ga', western: 'C Dm', roman: 'I ii V', all: 
 const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* not kept */ } };
 
+// A "mode" chooser for the top bar: every thaat by its Western mode name, or
+// "from the raga". Kept in step with chord flow's own thaat box; choosing a
+// new raga goes back to following the raga.
+export function bindModePicker(sel, flow, ragaSel) {
+  sel.innerHTML = '<option value="raga">from the raga</option>' + THAATS.map(t => `<option value="${t.name}">${MODE_OF[t.name] ? MODE_OF[t.name].split(' ')[0] + ' · ' : ''}${t.name}</option>`).join('');
+  const set = flow.setThaat.bind(flow);
+  flow.setThaat = (name, lens) => { set(name, lens); sel.value = name; };
+  sel.value = flow.thaatPick;
+  sel.onchange = () => flow.setThaat(sel.value, true);
+  if (ragaSel) ragaSel.addEventListener('change', () => { if (flow.thaatPick !== 'raga') flow.setThaat('raga', true); });
+}
+
 export class ChordFlow {
   constructor(root, practice) {
     this.root = root; this.p = practice;
