@@ -2,6 +2,13 @@
 
 Update with `.\.venv\Scripts\python.exe -m app.update` (see README, "Updating to a new build"). Your `data\` folder is never touched.
 
+## Build 29 (2026-12-19): one play bar, and choose your screens in one place
+- A play bar under the top bar, on every screen: pick a song (or Load a song…), play and pause (**Space** while a song is open), jump 5 s (**← →**), and a seek bar with the song's parts on top and its chords below, coloured by job. Hover it for the time, part and chord.
+- Loop a stretch by shift-dragging on the bar, or with **[** and **]**. Slow to 50% or 75% without changing the pitch (it plays your loop, or the next minute).
+- Beside the buttons: where you are now, e.g. "Part B · Gm, Gm is away → A in 2 s".
+- **Customise screens** (top right) opens one panel: a switch for each screen, its width (S, M, L, Full), its height (short to very tall) and its place (↑ ↓), with a small preview. The dashboard changes behind it as you go.
+- The Guitar map and every other view follow the same player.
+
 ## Build 28 (2026-12-19): guitar map
 - A new screen, **Guitar map**, on the "Study a song" layout (or add it from **+ Screens**). Open a song and it maps the guitar stem over the whole song in one picture.
 - Every note on a swara ladder (swaras, Western or both), Sa rows lit as home, ◆ where a phrase lands on Sa.

@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Music Assistant</title>
-<link rel="stylesheet" href="/style.css?v=27">
-<link rel="stylesheet" href="/map.css?v=27">
+<link rel="stylesheet" href="/style.css?v=29">
+<link rel="stylesheet" href="/map.css?v=29">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 16 16%22%3E%3Ccircle cx=%228%22 cy=%228%22 r=%226%22 fill=%22none%22 stroke=%22%2347d1c3%22 stroke-width=%222%22/%3E%3C/svg%3E">
 </head>
 <body>
@@ -28,11 +28,12 @@
   <button id="map-capture" class="cap map-capture-btn" title="Keep this moment on your knowledge map (M key)"><i class="d"></i><span class="t">Map</span></button>
   <button id="menu" class="ib" aria-label="Settings and tools" title="Mic, notes, tuner, songs, record, feedback. Ctrl+K finds anything."><svg class="i" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
 </header>
+<div id="tbar" class="tbar empty"></div>
 
 <div class="strip" id="strip">
   <div id="lays" class="lays"></div>
-  <span class="hint muted">Drag a title to move · drag a corner to resize · Ctrl+K finds anything</span>
-  <button class="add" id="addb" title="Add a screen, or bring back one you hid"><svg class="i" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Screens <span id="hcount" class="muted"></span></button>
+  <span class="hint muted">Customise screens to choose what you see · or drag titles and corners · Ctrl+K finds anything</span>
+  <button class="add" id="addb" title="Choose which screens you see, how wide and tall, and their order"><svg class="i" viewBox="0 0 24 24"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M14 4v4M8 10v4M16 16v4"/></svg>Customise screens <span id="hcount" class="muted"></span></button>
 </div>
 
 <aside id="sheet" class="sheet hidden" aria-label="Settings and tools">
@@ -56,11 +57,13 @@
   <button class="tool" id="reset-layouts" title="Put Play, Study a song and Everything back as they came"><svg class="i" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 3-6.3M4 4v5h5"/></svg>Reset the built-in layouts</button>
 </aside>
 <div id="scrim" class="scrim hidden"></div>
-<div id="tray" class="pop tray hidden">
-  <b>Screens</b>
-  <p class="muted">Click one to add it. Faded ones are on your dashboard already: click to go to it. A hidden screen stops drawing.</p>
-  <div class="cards" id="cards"></div>
-</div>
+<aside id="cust" class="cust hidden" aria-label="Your screens">
+  <div class="sheet-head"><b>Your screens</b><button class="pb" id="cust-close" aria-label="Close"><svg class="i" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
+  <p>Switch screens on and off, pick their width and height, and move them up or down. The dashboard behind changes as you go, and the layout you're on keeps it. A screen that's off stops drawing.</p>
+  <div class="mini" id="mini"></div>
+  <div id="crows"></div>
+  <div class="cfoot"><button class="lay" id="c-save">Save as a new layout…</button><button class="lay" id="c-reset">Reset this layout</button></div>
+</aside>
 <div id="pal" class="pop pal hidden">
   <input id="pal-q" placeholder="Find a screen, layout, setting or tool" autocomplete="off" aria-label="Find">
   <ul id="pal-res"></ul>
@@ -202,6 +205,6 @@
 
 <div id="banner" class="banner hidden"><span id="banner-text"></span><button id="banner-close" class="btn small">ok</button></div>
 <footer class="foot"><span id="help" class="help hidden"></span><div id="status" class="status muted"></div></footer>
-<script type="module" src="/js/app.js?v=27"></script>
+<script type="module" src="/js/app.js?v=29"></script>
 </body>
 </html>
